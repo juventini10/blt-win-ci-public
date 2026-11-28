@@ -7,8 +7,8 @@
 #   [3/7] ~/.gemini/config/rules/ 六件规则渲染落盘（强制 trigger: always_on / model_decision）
 #   [4/7] 数字分身 K2 恒驻核组装 → config/rules/doenglingz-core.md（切片缺=⏳不落空壳）
 #   [5/7] 端适配器与 crossend_guard.py 部署至 ~/.gemini/config/hooks/ 与 <MC>/脚本中心/adapters/
-#   [6/7] hooks.json（4 事件统一入口）与 skills.json（白名单直挂）单点原子写入
-#   [7/7] 读回自验证（GEMINI.md + rules trigger/体积 + hooks.json + skills.json）
+#   [6/7] runtime_paths.json 落盘 + hooks.json（4 事件统一入口）& skills.json（白名单直挂）单点原子写入
+#   [7/7] 读回自验证（GEMINI.md + rules trigger/体积 + runtime_paths.json + hooks.json + skills.json）
 #
 # 用法：
 #   bash setup.sh [记忆共享中心绝对路径]
@@ -48,7 +48,7 @@ _buluotuo_mc() {
     fi
   done
   for d in "${HOME}"/*/; do
-    [[ -d "${d}开发工具" || -d "${d}脚本中心" || -d "${d}记忆规则" ]] || continue
+    [[ -d "${d}脚本中心" || -d "${d}记忆规则" ]] || continue
     printf '%s' "${d%/}"; return
   done
   printf '%s' ""

@@ -2496,8 +2496,8 @@ def _yaml_cast(v):
 
 
 def _split_inline(s):
-    """拆行内列表，尊重引号。"""
-    out, buf, q = [], "", None
+    """拆行内列表，尊重引号与嵌套 [..]/{..}。"""
+    out, buf, q, depth = [], "", None, 0
     for ch in s:
         if q:
             buf += ch
@@ -2505,12 +2505,16 @@ def _split_inline(s):
                 q = None
         elif ch in "\"'":
             q = ch; buf += ch
-        elif ch == ",":
-            out.append(buf); buf = ""
+        elif ch in "[{":
+            depth += 1; buf += ch
+        elif ch in "]}":
+            depth = max(0, depth - 1); buf += ch
+        elif ch == "," and depth == 0:
+            out.append(buf.strip()); buf = ""
         else:
             buf += ch
     if buf.strip() != "":
-        out.append(buf)
+        out.append(buf.strip())
     return out
 
 
