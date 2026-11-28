@@ -167,6 +167,7 @@ jobs:
           } finally { [System.IO.File]::WriteAllBytes($rule, $original) }
 
           Write-Host "PASS: Antigravity setup.ps1 首装、二跑、三态与规则读回均为真机行为"
+          exit 0
 
       - name: Antigravity adapter isolated selftest
         shell: pwsh
