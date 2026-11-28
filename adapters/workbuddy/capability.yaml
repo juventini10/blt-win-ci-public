@@ -8,7 +8,7 @@ config_root: "~/.workbuddy"
 capabilities:
   rules_inject: true         # .mdc rules alwaysApply 常驻（计划文档§三架构图 workbuddy 行）
   agents_full_inject: true   # CAPABILITY-MATRIX.md WB 列 AGENTS=✅
-  hooks_event: true          # ROSTER 19钩子·4事件全活（L51-69 实读：UPS/PreToolUse/SessionStart/Stop）
+  hooks_event: true          # ROSTER 40钩子·4事件全活（install_scripts.py 实盘 AST 计数）
   hook_stdout_inject: true   # UserPromptSubmit route/rule/guard 五件注册于 ROSTER 头部
   settings_json: true        # ~/.workbuddy/settings.json 注册面（L42 SETTINGS 常量）
   awareness: true            # settings.json hooks + awareness + .mdc rules（§三架构图原文）

@@ -152,6 +152,17 @@ END_SPECIFIC_PATHS = {
         "w2_launchd_label": "com.buluotuo.doenglingz-slice-watch",  # 全局 W2 守望·覆盖 MARKED_HOMES（已纳本端）
         "has_hooks": True,
     },
+    "antigravity": {  # 2026-11-26 Antigravity 端接入（~/.gemini/config/hooks.json + antigravity_hook_adapter + rules K2）
+        "w1_inject_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "doenglingz_inject_prompt.py"),
+        "guard_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "doenglingz_guard.py"),
+        "hooks_json": os.path.join(HOME, ".gemini", "config", "hooks.json"),
+        "adapter_script": os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "adapters", "antigravity_hook_adapter.py"),
+        "k2_core": os.path.join(HOME, ".gemini", "config", "rules", "doenglingz-core.md"),
+        "inject_state": os.path.join(HOME, ".gemini", "doenglingz_inject_state.json"),
+        "guard_state": os.path.join(HOME, ".gemini", "doenglingz_guard_state_antigravity.json"),
+        "w2_launchd_label": "com.buluotuo.doenglingz-slice-watch",
+        "has_hooks": True,
+    },
 }
 
 
@@ -169,6 +180,7 @@ MANUAL_TABLE_NAMES = {
     "traework": "Trae CN（原 Trae Work·2026-10-09 合并·2026-10-21 复检补登）",
     "teleagent": "TeleAgent",
     "minimaxcode": "MiniMax Code（桌面端·布洛陀人格端·2026-10-23 入驻）",
+    "antigravity": "Antigravity",
 }
 
 
@@ -387,6 +399,11 @@ def evaluate_end(end_def: dict) -> dict:
             hooks_txt = open(os.path.expanduser(specific["hooks_json"]), encoding="utf-8", errors="ignore").read()
         except Exception:
             hooks_txt = ""
+    if specific.get("adapter_script"):
+        try:
+            hooks_txt += "\n" + open(os.path.expanduser(specific["adapter_script"]), encoding="utf-8", errors="ignore").read()
+        except Exception:
+            pass
     inject_state_rows = []
     if specific.get("inject_state"):
         try:
@@ -616,7 +633,7 @@ def evaluate_end(end_def: dict) -> dict:
         # 2026-10-21：L7 审计按「系统日志 ## 段名」取证；本端日志段=Trae CN（非 traework）
         # 2026-10-23：MiniMax Code 端——日志段名用**规范名**「MiniMax Code」（normalize_tool ALLOWLIST 归一后的段名），
         #   非 end_id「minimaxcode」；⛔端名不匹配则本端真实证据取不到（证据在别处≠本端已通）
-        _log_tool = {"traework": "Trae CN", "minimaxcode": "MiniMax Code", "qoderdesktop": "Qoder Desktop"}.get(end_id, end_id)
+        _log_tool = {"traework": "Trae CN", "minimaxcode": "MiniMax Code", "qoderdesktop": "Qoder Desktop", "antigravity": "Antigravity"}.get(end_id, end_id)
         _ev = l7_evidence(_log_tool) if _log_tool else None
         _keys = ["错误→成长箱记录", "铁律反哺进化", "立场卡反哺蒸馏", "系统日志自动记", "反思--reflection分流蒸馏"]
         _chmap = ["①", "②", "③", "④", "⑤"]

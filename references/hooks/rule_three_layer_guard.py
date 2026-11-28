@@ -103,6 +103,20 @@ MINIMAX_AGENTS_PATH = os.path.join(HOME, ".minimax", "AGENTS.md")
 DOUBAO_CFG_DIR = os.path.join(os.path.expanduser("[记忆共享中心]"), "豆包办公系统文件")
 ZCODE_CFG_DIR = os.path.join(HOME, ".zcode")
 MINIMAX_CFG_DIR = os.path.join(HOME, ".minimax")
+# Qoder Desktop 端（第 22 端·2026-11-17 接入巡检面）：本端注入通道形态与上述四端皆不同——
+# 常驻层 = ~/.qoder/rules/*.md(alwaysApply 真文件)，调度层 = ~/.qoder/AGENTS.md（导航仪），
+# 触发层 = ~/.qoder/settings.json 的 UserPromptSubmit 名册（rule_fragment_inject 实挂与否）。
+# ⇒ 本端判据不能套 WB 系文字锚（实测 AGENTS.md 对「触发句/D4/铁律骨架/三层触发链/加载时机」
+#   命中数全 =0，照搬＝结构性假红·与 ①治过的 name[:4] 假阳性同族）。
+QODER_CFG_DIR = os.path.join(HOME, ".qoder")
+QODER_AGENTS_PATH = os.path.join(QODER_CFG_DIR, "AGENTS.md")
+QODER_SETTINGS_PATH = os.path.join(QODER_CFG_DIR, "settings.json")
+# Antigravity 端（2026-11-26 接入）：常驻层 = ~/.gemini/GEMINI.md + ~/.gemini/config/rules/*.md(always_on)，
+# 按需指引 = ~/.gemini/config/rules/context-snapshot.md(model_decision)，
+# 触发层 = ~/.gemini/config/hooks.json 的 PreInvocation（antigravity_hook_adapter.py --pre-invocation 承载 rule_fragment_inject）。
+AGY_CFG_DIR = os.path.join(HOME, ".gemini", "config")
+AGY_GEMINI_PATH = os.path.join(HOME, ".gemini", "GEMINI.md")
+AGY_HOOKS_PATH = os.path.join(AGY_CFG_DIR, "hooks.json")
 # ── 端在场判据（2026-10-25·MiniMax Code 端·端缺席治尺）────────────────────
 # 病：d4_static 对「四端调度层文件」逐端硬判存在性 ⇒ 在**只装了其中一端**的机器上，
 #   缺席端一律报「调度层文件缺失」⇒ **跨端假红**（实测：只装 ZCode 的机器 ⇒ 报 WB/豆包/MiniMax 三端缺失）。
@@ -221,23 +235,102 @@ def read_transcript(path):
         return []
 
 
+def _iter_json_strings(obj):
+    """递归取 JSON 内所有字符串值——schema-agnostic，settings.json 结构改版不脆断。"""
+    if isinstance(obj, str):
+        yield obj
+    elif isinstance(obj, dict):
+        for _v in obj.values():
+            yield from _iter_json_strings(_v)
+    elif isinstance(obj, (list, tuple)):
+        for _v in obj:
+            yield from _iter_json_strings(_v)
+
+
+def _qoder_wire(agents_text):
+    """Qoder Desktop 端接线判据（端型不同·判据不同）。返回结果串，含「正确」=绿。
+
+    两腿（均从被检对象自身派生，⛔不复制规则文本）：
+      1. AGENTS.md 有「记忆注入路由」段——本端导航仪的调度层真实形态（= WB「触发句」的同物异名）
+      2. settings.json UserPromptSubmit 名册含 rule_fragment_inject，且名册里那条路径真存在
+         （第二腿治「死链名册=假闭环」：名册写了但脚本没了，注入照样不发生，光查名册会误绿）
+    """
+    problems = []
+    if "记忆注入路由" not in agents_text:
+        problems.append("导航仪 AGENTS.md 缺「记忆注入路由」段→该读没读门禁未布线")
+    if not os.path.exists(QODER_SETTINGS_PATH):
+        problems.append("settings.json 不存在→触发预注入通道无从谈起")
+    else:
+        try:
+            roster = list(_iter_json_strings(json.loads(read(QODER_SETTINGS_PATH) or "")))
+        except Exception as _e:
+            roster = []
+            problems.append(f"settings.json 解析失败({type(_e).__name__})")
+        hit = [s for s in roster if "rule_fragment_inject" in s]
+        if not roster:
+            pass
+        elif not hit:
+            problems.append("settings.json 名册无 rule_fragment_inject→触发预注入未挂")
+        else:
+            _m = re.search(r"([^\s'\";|&]*rule_fragment_inject\.py)", hit[0])
+            _p = os.path.expanduser(_m.group(1)) if _m else ""
+            if not _p or not os.path.exists(_p):
+                problems.append(f"名册指向的 rule_fragment_inject.py 不存在（死链名册={_p or '路径不可解析'}）")
+    if problems:
+        return "Qoder Desktop端 " + "；".join(problems)
+    return "Qoder Desktop端 布线正确（AGENTS.md 注入路由 + settings.json 名册含 rule_fragment_inject 且脚本在场）"
+
+
+def _agy_wire(gemini_text):
+    """Antigravity 端接线判据（常驻 GEMINI.md 规则详情指针 + hooks.json PreInvocation 适配器/规则注入脚本在场）。"""
+    problems = []
+    if ("铁律版" not in gemini_text) and ("规则详情" not in gemini_text):
+        problems.append("GEMINI.md 缺「铁律版/规则详情」指针→该读没读门禁未布线")
+    if not os.path.exists(AGY_HOOKS_PATH):
+        problems.append("hooks.json 不存在→触发预注入通道无从谈起")
+    else:
+        try:
+            roster = list(_iter_json_strings(json.loads(read(AGY_HOOKS_PATH) or "")))
+        except Exception as _e:
+            roster = []
+            problems.append(f"hooks.json 解析失败({type(_e).__name__})")
+        hit = [s for s in roster if ("antigravity_hook_adapter" in s or "rule_fragment_inject" in s)]
+        if not roster:
+            pass
+        elif not hit:
+            problems.append("hooks.json 名册无 antigravity_hook_adapter/rule_fragment_inject→触发预注入未挂")
+        else:
+            _m = re.search(r"([^\s'\";|&]*(?:antigravity_hook_adapter|rule_fragment_inject)\.py)", hit[0])
+            _p = os.path.expanduser(_m.group(1)) if _m else ""
+            if not _p or not os.path.exists(_p):
+                problems.append(f"名册指向的脚本不存在（死链名册={_p or '路径不可解析'}）")
+    if problems:
+        return "Antigravity端 " + "；".join(problems)
+    return "Antigravity端 布线正确（GEMINI.md 规则详情指针 + hooks.json 名册含适配器且脚本在场）"
+
+
 def d4_static():
-    """④-静态：调度层触发句布线 + 铁律版 加载时机索引存在性（WB + 豆包办公 + ZCode + MiniMax Code 四端）。
+    """④-静态：调度层触发句布线 + 铁律版 加载时机索引存在性（WB + 豆包办公 + ZCode + MiniMax Code + Qoder Desktop + Antigravity 六端）。
     WB 布线标记=「触发句」/「D4」；豆包办公端标记=「铁律骨架」；ZCode 端标记=「三层触发链」；
     MiniMax Code 端标记=「触发句」（本端 AGENTS.md 已补 D4 触发句段·2026-10-25·同 ZCode 形态）
     （落 AGENTS.md——ZCode 实测 MEMORY.md 不注入，唯一常驻通道=AGENTS.md，2026-09-12 接入）。
     豆包端无钩子（rule_fragment_inject 不可复刻），静态布线检查为机制在场兜底，warn-only 不阻断。
+    Qoder Desktop 端走端型判据 `_qoder_wire`（AGENTS.md 注入路由段 + settings.json 名册腿·2026-11-17 接入）
+    Antigravity 端走端型判据 `_agy_wire`（GEMINI.md 规则详情指针 + hooks.json PreInvocation 名册腿·2026-11-26 接入）
+    ——本端通道是 rules/*.md(always_on/model_decision)+hooks 名册，无 WB 系触发句字样，套通用文字锚＝假红。
 
     **端缺席跳过**（2026-10-25·端缺席治尺）：端**不在本机**⇒ 跳过该端（端缺席 ≠ 端失守），
     端**在场**但调度层文件缺/未接线 ⇒ 仍报红（真失守不放过）。
     治的是既存跨端假红（只装一端的机器上其余端一律报缺失）——⛔不放松真检测。"""
     results = []
     skipped = []
-    for name, mp, cfg_dir in (
-        ("WB", MEMORY_PATH, _CFG_ROOT),
-        ("豆包办公", DOUBAO_MEMORY_PATH, DOUBAO_CFG_DIR),
-        ("ZCode", ZCODE_AGENTS_PATH, ZCODE_CFG_DIR),
-        ("MiniMax Code", MINIMAX_AGENTS_PATH, MINIMAX_CFG_DIR),
+    for name, mp, cfg_dir, wire in (
+        ("WB", MEMORY_PATH, _CFG_ROOT, None),
+        ("豆包办公", DOUBAO_MEMORY_PATH, DOUBAO_CFG_DIR, None),
+        ("ZCode", ZCODE_AGENTS_PATH, ZCODE_CFG_DIR, None),
+        ("MiniMax Code", MINIMAX_AGENTS_PATH, MINIMAX_CFG_DIR, None),
+        ("Qoder Desktop", QODER_AGENTS_PATH, QODER_CFG_DIR, _qoder_wire),
+        ("Antigravity", AGY_GEMINI_PATH, AGY_CFG_DIR, _agy_wire),
     ):
         # 端不在本机 ⇒ 跳过（不判红）——2026-10-25 端缺席治尺
         if not os.path.isdir(cfg_dir):
@@ -247,6 +340,10 @@ def d4_static():
             results.append(f"{name}端 调度层文件缺失")
             continue
         mt = read(mp)
+        if wire is not None:
+            # 端型判据（通道形态与 WB 系不同时，⛔套通用文字锚）
+            results.append(wire(mt))
+            continue
         has_wire = ("触发句" in mt) or ("D4" in mt) or ("铁律骨架" in mt) or ("三层触发链" in mt)
         if not has_wire:
             results.append(f"{name}端 调度层缺「触发句/铁律骨架/三层触发链」→ 该读没读门禁未布线")
@@ -263,10 +360,12 @@ def d4_static():
     bad = [r for r in results if "正确" not in r]
     if bad:
         return False, "；".join(bad)
+    # 端数从被检对象自身派生（承 B8 纪律·⛔硬编码「四端」——加一端就过期＝仪器成新漂移源）
+    _n = len(results) + len(skipped)
     # 全部在场端都通过；缺席端显形（不判红·但可见）
     if skipped:
-        return True, "四端调度层 触发句→铁律版加载时机索引 布线正确（" + "；".join(results) + "）｜缺席端跳过：" + "、".join(skipped) + "（端不在本机·非失守）"
-    return True, "四端调度层 触发句→铁律版加载时机索引 布线正确（" + "；".join(results) + "）"
+        return True, f"{_n}端调度层 触发句→铁律版加载时机索引 布线正确（" + "；".join(results) + "）｜缺席端跳过：" + "、".join(skipped) + "（端不在本机·非失守）"
+    return True, f"{_n}端调度层 触发句→铁律版加载时机索引 布线正确（" + "；".join(results) + "）"
 
 
 # stdin 单次解析缓存：D4 与 ⑤ 同一次 Stop 调用共享，避免第二次 read() 拿到空 stdin
@@ -516,6 +615,7 @@ def self_test():
         m.DOUBAO_MEMORY_PATH = os.path.join(tmp, "no_db.md")
         m.ZCODE_AGENTS_PATH = os.path.join(tmp, "no_zcode.md")
         m.MINIMAX_AGENTS_PATH = os.path.join(tmp, "no_minimax.md")
+        m.AGY_GEMINI_PATH = os.path.join(tmp, "no_agy.md")
 
     def run_json():
         buf = io.StringIO()
@@ -585,30 +685,66 @@ def self_test():
         _tielu_t6 = os.path.join(tmp, "tielu_t6.md")
         with open(_tielu_t6, "w", encoding="utf-8") as _f:
             _f.write("版本：v8.16\n铁律-001 铁律-022\n22条硬约束\nAI执行铁律（22条·不可违反）\n加载时机\n")
-        # 端状态统一注入器：cfg_dirs=四端配置根目录·files=四端调度层文件路径
+        # 端状态统一注入器：cfg_dirs=六端配置根目录·files=六端调度层文件路径·qoder_settings/agy_hooks=名册夹具
         _END_KEYS = ("MEMORY_PATH", "DOUBAO_MEMORY_PATH", "ZCODE_AGENTS_PATH", "MINIMAX_AGENTS_PATH",
-                     "_CFG_ROOT", "DOUBAO_CFG_DIR", "ZCODE_CFG_DIR", "MINIMAX_CFG_DIR", "TIELU_FILE")
+                     "QODER_AGENTS_PATH", "AGY_GEMINI_PATH",
+                     "_CFG_ROOT", "DOUBAO_CFG_DIR", "ZCODE_CFG_DIR", "MINIMAX_CFG_DIR", "QODER_CFG_DIR", "AGY_CFG_DIR",
+                     "QODER_SETTINGS_PATH", "AGY_HOOKS_PATH", "TIELU_FILE")
 
-        def _end_state(cfg_dirs, files):
+        def _end_state(cfg_dirs, files, qoder_settings=None, agy_hooks=None):
             (m.MEMORY_PATH, m.DOUBAO_MEMORY_PATH, m.ZCODE_AGENTS_PATH, m.MINIMAX_AGENTS_PATH,
-             m._CFG_ROOT, m.DOUBAO_CFG_DIR, m.ZCODE_CFG_DIR, m.MINIMAX_CFG_DIR, m.TIELU_FILE) = \
-                files[0], files[1], files[2], files[3], cfg_dirs[0], cfg_dirs[1], cfg_dirs[2], cfg_dirs[3], _tielu_t6
+             m.QODER_AGENTS_PATH, m.AGY_GEMINI_PATH,
+             m._CFG_ROOT, m.DOUBAO_CFG_DIR, m.ZCODE_CFG_DIR, m.MINIMAX_CFG_DIR, m.QODER_CFG_DIR, m.AGY_CFG_DIR,
+             m.TIELU_FILE) = (
+                files[0], files[1], files[2], files[3], files[4], files[5],
+                cfg_dirs[0], cfg_dirs[1], cfg_dirs[2], cfg_dirs[3], cfg_dirs[4], cfg_dirs[5], _tielu_t6)
+            m.QODER_SETTINGS_PATH = qoder_settings or os.path.join(_absent, "qoder_settings.json")
+            m.AGY_HOOKS_PATH = agy_hooks or os.path.join(_absent, "agy_hooks.json")
+
+        # Qoder Desktop 端接线夹具（2026-11-17 接入·hermetic：⛔不依赖本机真实脚本在场）
+        _qoder_wired_md = os.path.join(_cfg, "qoder_AGENTS.md")
+        with open(_qoder_wired_md, "w", encoding="utf-8") as _f:
+            _f.write("## 记忆注入路由\n场景→必读文件（本端调度层形态·≠WB 触发句）\n")
+        _qoder_frag_py = os.path.join(_cfg, "rule_fragment_inject.py")
+        with open(_qoder_frag_py, "w", encoding="utf-8") as _f:
+            _f.write("# 夹具伪脚本——让名册腿的「路径真存在」判据可测\n")
+        _qoder_settings = os.path.join(_cfg, "qoder_settings.json")
+        with open(_qoder_settings, "w", encoding="utf-8") as _f:
+            json.dump({"hooks": {"UserPromptSubmit": [{"hooks": [
+                {"type": "command", "command": "python3 " + _qoder_frag_py}]}]}}, _f)
+        # 死链名册夹具：名册里有 rule_fragment_inject 但路径指向不存在的脚本
+        _qoder_settings_dead = os.path.join(_cfg, "qoder_settings_dead.json")
+        with open(_qoder_settings_dead, "w", encoding="utf-8") as _f:
+            json.dump({"hooks": {"UserPromptSubmit": [{"hooks": [
+                {"type": "command", "command": "python3 " + os.path.join(_absent, "rule_fragment_inject.py")}]}]}}, _f)
+
+        # Antigravity 端接线夹具（2026-11-26 接入）
+        _agy_wired_md = os.path.join(_cfg, "agy_GEMINI.md")
+        with open(_agy_wired_md, "w", encoding="utf-8") as _f:
+            _f.write("# 执行准则\n- 规则详情：[记忆共享中心]/记忆规则/用户基本规则-铁律版.md\n")
+        _agy_hooks = os.path.join(_cfg, "agy_hooks.json")
+        with open(_agy_hooks, "w", encoding="utf-8") as _f:
+            json.dump({"agy-pre": {"PreInvocation": [
+                {"type": "command", "command": "python3 " + _qoder_frag_py}]}}, _f)
 
         _abs_files = (os.path.join(_absent, "wb", "MEMORY.md"),
                       os.path.join(_absent, "db", "MEMORY.md"),
                       os.path.join(_absent, ".zcode", "AGENTS.md"),
-                      os.path.join(_absent, ".minimax", "AGENTS.md"))
+                      os.path.join(_absent, ".minimax", "AGENTS.md"),
+                      os.path.join(_absent, ".qoder", "AGENTS.md"),
+                      os.path.join(_absent, ".gemini", "GEMINI.md"))
         _abs_dirs = (os.path.join(_absent, "wb"), os.path.join(_absent, "db"),
-                     os.path.join(_absent, ".zcode"), os.path.join(_absent, ".minimax"))
+                     os.path.join(_absent, ".zcode"), os.path.join(_absent, ".minimax"),
+                     os.path.join(_absent, ".qoder"), os.path.join(_absent, ".gemini", "config"))
         _save_end = {}
 
-        def _t6_run(cfg_dirs, files):
+        def _t6_run(cfg_dirs, files, qoder_settings=None, agy_hooks=None):
             """注入端状态 → 跑一次 → 还原（任何异常都还原·不留脏状态）"""
             nonlocal _save_end
             for _k in _END_KEYS:
                 _save_end[_k] = getattr(m, _k)
             try:
-                _end_state(cfg_dirs, files)
+                _end_state(cfg_dirs, files, qoder_settings, agy_hooks)
                 return run_json()
             finally:
                 for _k, _v in _save_end.items():
@@ -625,9 +761,10 @@ def self_test():
             ck("T6a 缺席端显形于 msg（含「缺席端跳过」）", False)
         # ② 端在场但文件缺（配置根存在·调度层文件不存在）⇒ 必报红
         try:
-            _r = _t6_run((_cfg, _cfg, _cfg, _cfg),
+            _r = _t6_run((_cfg,) * 6,
                          (os.path.join(_cfg, "no_wb.md"), os.path.join(_cfg, "no_db.md"),
-                          os.path.join(_cfg, "no_zcode.md"), os.path.join(_cfg, "no_minimax.md")))
+                          os.path.join(_cfg, "no_zcode.md"), os.path.join(_cfg, "no_minimax.md"),
+                          os.path.join(_cfg, "no_qoder.md"), os.path.join(_cfg, "no_agy.md")))
             ck("T6b 端在场但调度层文件缺⇒仍报红(ok=False)", _r.get("d4_static", {}).get("ok") is False)
             ck("T6b 报红文案含「调度层文件缺失」",
                "调度层文件缺失" in _r.get("d4_static", {}).get("msg", ""))
@@ -639,14 +776,15 @@ def self_test():
             _wired = os.path.join(_cfg, "wired.md")
             with open(_wired, "w", encoding="utf-8") as _f:
                 _f.write("触发句：见铁律版 加载时机\n加载时机\n")
-            _r = _t6_run((_cfg, _cfg, _cfg, _cfg), (_wired, _wired, _wired, _wired))
+            _r = _t6_run((_cfg,) * 6, (_wired, _wired, _wired, _wired, _qoder_wired_md, _agy_wired_md),
+                         qoder_settings=_qoder_settings, agy_hooks=_agy_hooks)
             _d4 = _r.get("d4_static", {})
             ck("T6c 端在场且接线完整⇒判绿(ok=True)", _d4.get("ok") is True)
-            ck("T6c 接线完整时四端均显形「布线正确」",
-               _d4.get("msg", "").count("端 布线正确") == 4)
+            ck("T6c 接线完整时六端均显形「布线正确」（含 Qoder Desktop 与 Antigravity 端型判据腿）",
+               _d4.get("msg", "").count("端 布线正确") == 6)
         except Exception:
             ck("T6c 端在场且接线完整⇒判绿(ok=True)", False)
-            ck("T6c 接线完整时四端均显形「布线正确」", False)
+            ck("T6c 接线完整时六端均显形「布线正确」（含 Qoder Desktop 与 Antigravity 端型判据腿）", False)
         # ④ 端在场·文件在·但接线没做 ⇒ 仍须报红（治的是「缺席」不是「失守」）
         try:
             _unwired = os.path.join(_cfg, "unwired.md")
@@ -654,13 +792,25 @@ def self_test():
             #    否则 has_wire 判据被喂饱 ⇒ 撞进下一分支（文案变「未指向加载时机」）⇒ 夹具失准。
             with open(_unwired, "w", encoding="utf-8") as _f:
                 _f.write("端调度层空壳文件\n（本端未接入调度层）\n")
-            _r = _t6_run((_cfg, _cfg, _cfg, _cfg), (_unwired, _unwired, _unwired, _unwired))
+            _r = _t6_run((_cfg,) * 6, (_unwired, _unwired, _unwired, _unwired, _unwired, _unwired))
             ck("T6d 端在场但接线未做⇒仍报红(ok=False)", _r.get("d4_static", {}).get("ok") is False)
             ck("T6d 报红文案含「该读没读门禁未布线」",
                "该读没读门禁未布线" in _r.get("d4_static", {}).get("msg", ""))
         except Exception:
             ck("T6d 端在场但接线未做⇒仍报红(ok=False)", False)
             ck("T6d 报红文案含「该读没读门禁未布线」", False)
+        # ⑤ Qoder Desktop 端·死链名册（2026-11-17 本端接入治尺）：
+        #    名册里写了 rule_fragment_inject 但脚本路径不存在 ⇒ 注入照样不发生 ⇒ 必报红。
+        #    治的是「光查名册在场=假绿」（本轮实证：本端遇过 0B 钩子/死锁名册同族事故）。
+        try:
+            _r = _t6_run((_cfg,) * 6, (_wired, _wired, _wired, _wired, _qoder_wired_md, _agy_wired_md),
+                         qoder_settings=_qoder_settings_dead, agy_hooks=_agy_hooks)
+            _d4 = _r.get("d4_static", {})
+            ck("T6e 本端名册死链⇒仍报红(ok=False)", _d4.get("ok") is False)
+            ck("T6e 报红文案含「死链名册」", "死链名册" in _d4.get("msg", ""))
+        except Exception:
+            ck("T6e 本端名册死链⇒仍报红(ok=False)", False)
+            ck("T6e 报红文案含「死链名册」", False)
 
         # T4 崩溃回归：drift 非空（承 T5b 场景 max_drift=True）+ --deliver → 不得 TypeError + 告警送达
         delivered.clear()

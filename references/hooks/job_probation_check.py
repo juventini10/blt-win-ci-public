@@ -405,6 +405,7 @@ def cmd_stats(args):
             rows.append({"job_id": job_id, "job_name": job.get("job_name", ""),
                          "status": job.get("status", "unknown"),
                          "level": job.get("authorization_level", ""),
+                         "carrier": job.get("carrier", ""),
                          "total": st["total"], "rejection_rate": st["rejection_rate"],
                          "probation_end": job.get("probation_end"),
                          "conversion": (job.get("conversion") or {}).get("date") if isinstance(job.get("conversion"), dict) else job.get("conversion")})

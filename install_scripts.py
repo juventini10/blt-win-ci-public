@@ -135,6 +135,16 @@ ROSTER = [
 
     # —— 数字分身（随分身启用；未部署分身者钩子会安全空转）——
     ("UserPromptSubmit", ".", "references/digital-twin/devtools", "doenglingz_inject_prompt.py", []),
+    # 2026-11-04 事件腿接线根治（10-13 登记「在包但各端 setup 未做」→ 腿B 判尸体的存量）：
+    #   此前 promote 件随包落盘却从不注册＝文件在、腿不响。作者侧 11-04 本机实挂活证后入 ROSTER。
+    #   ⚠️ matcher：ROSTER 无 matcher 列（register_hooks 生成条目不带 matcher），故本件以"全工具触发"挂载——
+    #     功能安全：脚本第 5-6 行 `toolName!="Skill" → return 0` 在 _log 之前早退，不刷屏、不误升档（11-04 实证）。
+    #   ⚠️ DOENGLINGZ_CONFIG_DIR 由 _hook_command 对 doenglingz_* 前缀件在非WB端自动注入；
+    #     DOENGLINGZ_SRC 全 installer 0 次注入 ⇒ 装机端 promote 行落 src=unknown，
+    #     属**先于本行存在的跨件存量**（同表 injector 行亦不带 --src，其 line 147 明写"判不出→不猜、按 unknown 落账·宁缺勿假"）；
+    #     影响面＝审计归属读数，不影响升档（declare_guard _expected_tier 只按 session_id 取最近 d_tier 行，不比 src）。
+    #     根治需给 ROSTER 加 args/env 列（涉三处同源与 injector 家族），⛔不在本行夹带——已另登待决。
+    ("PreToolUse", ".", "references/digital-twin/devtools", "doenglingz_skill_onduty_tier_promote.py", []),
     ("Stop", ".", "references/digital-twin/devtools", "twin_verdict_ledger.py", []),
     ("Stop", ".", "references/digital-twin/devtools", "twin_changelog_guard.py", []),
 ]
@@ -1598,6 +1608,16 @@ def _hook_command(subpath):
     # 缺省回 ~/.workbuddy=state/采样台账落点错位；DOENGLINGZ_CONFIG_DIR 由本命令显式给定。
     if _PLATFORM_ID not in ("", "workbuddy") and os.path.basename(subpath).startswith(("doenglingz_", "twin_")):
         cmd = "DOENGLINGZ_CONFIG_DIR=%s %s" % (_CFG_ROOT_ABS, cmd)
+        # 2026-11-04 端归属根治（工单件①）：promote 件 line 105 `"src": os.environ.get("DOENGLINGZ_SRC") or "unknown"`
+        #   ⇒ 只给 CONFIG_DIR 时，装机端事件腿写的台账行落 src=unknown，端维度审计无法聚合。
+        #   installer 手里有 _PLATFORM_ID（--platform 显式给定·非猜测），故在此注入即合规。
+        # ⛔ Trae 系双端例外且必须例外：Trae Work / TraeCode 的 dataFolderName 均为 `.trae-cn`，
+        #   **物理共用同一个 hooks.json**（实证：TraeCode agent-hooks.log 有派发、Trae Work 全 0 字节）。
+        #   注入字面端名＝把另一端的台账归属与 W1 署名双双串端＝2026-09-09 用户定红线的「签名串端」同型事故。
+        #   该场景由 injector 的 `--src auto`（detect_end() 读 ICUBE_APP_ROOT/ICUBE_PRODUCT_BRAND_NAME 机械判端）承载；
+        #   promote 件尚无 auto 支路 ⇒ Trae 系继续落 unknown（宁缺勿假），根治需把 auto 判据提到共享件，见工单件①续条。
+        if _PLATFORM_ID not in ("traecn", "traework"):
+            cmd = "DOENGLINGZ_SRC=%s %s" % (_PLATFORM_ID, cmd)
     # E2E⑤空载根治(2026-10-06·条文47装机面·逐件取证实锤)：hooks 副本 rp.py 无同邻声明json——
     #   声明唯一写点=<配置根>/doenglingz/runtime_paths.json 不复制不软链(单源)，注册时走 rp 解析链第1档 env 注入；
     #   跨平台⛔symlink 依赖·未用 env 的件零副作用。
@@ -1991,6 +2011,71 @@ def verify_deployed(mc=None, hooks_root=None, settings_path=None):
         if miss_reg or miss_file or miss_rd:
             return 1
         print("✅ 本端交付面 %d/%d 钩子已落盘并注册（Plugin Hook 注册面）%s"
+              % (n_files, n_files, " · 规则层就位" if mc else ""))
+        return 0
+    # ── Antigravity 形态（2026-11-27 入包·第 7 种注册面）─────────────────────────
+    #   原生六事件 protojson 端——注册面 = <配置根>/config/hooks.json（4 组统一适配器入口）
+    #   + <配置根>/config/skills.json（原生多路径直挂白名单）。
+    #   核验清单 = capability hooks_surface.delivered（端交付面 SSOT·条文33）。
+    antigravity_form = (_PLATFORM_ID == "antigravity")
+    if antigravity_form:
+        _cfg_root = _CFG_ROOT_ABS or os.path.expanduser(cap.get("config_root", "~/.gemini"))
+        _ag_hooks = os.path.join(_cfg_root, "config", "hooks.json")
+        _ag_skills = os.path.join(_cfg_root, "config", "skills.json")
+        reg_text = ""
+        if os.path.isfile(_ag_hooks):
+            try:
+                reg_text = json.dumps(json.load(open(_ag_hooks, encoding="utf-8")), ensure_ascii=False)
+            except Exception:
+                reg_text = ""
+        for _flag in ("--session-start", "--pre-invocation", "--post-tool-use", "--stop"):
+            if "antigravity_hook_adapter.py" not in reg_text or _flag not in reg_text:
+                miss_reg.append("hooks.json(%s)" % _flag)
+        if not os.path.isfile(_ag_skills):
+            miss_reg.append("skills.json(缺失)")
+        cap_text = open(os.path.join(PKG, "adapters", _PLATFORM_ID, "capability.yaml"),
+                        encoding="utf-8").read()
+        entries = re.findall(
+            r"script:\s*([A-Za-z0-9_.\-]+\.py)[^\n]*?src:\s*([A-Za-z0-9_/\-.]+)", cap_text)
+        sc = os.path.join(mc, "脚本中心") if mc else None
+        n_files = 0
+        for fname, src_rel in entries:
+            n_files += 1
+            found_ok = False
+            for _base in (
+                os.path.join(_cfg_root, "config", "hooks"),
+                os.path.join(_cfg_root, "hooks"),
+                os.path.join(mc, "数字分身", "devtools") if mc else None,
+                sc,
+            ):
+                if not _base or not os.path.isdir(_base):
+                    continue
+                if os.path.isfile(os.path.join(_base, fname)):
+                    found_ok = True
+                    break
+                for _dp, _dn, _fs in os.walk(_base):
+                    if fname in _fs:
+                        found_ok = True
+                        break
+                if found_ok:
+                    break
+            if mc is not None and not found_ok:
+                miss_file.append("%s (%s)" % (fname, src_rel))
+        if mc:
+            for name in RULE_DATA + RULE_FILES:
+                if not os.path.isfile(os.path.join(mc, "记忆规则", name)):
+                    miss_rd.append("记忆规则/%s" % name)
+        print("钩子总表核查（%s 形态：注册面=%s · 核验清单=capability hooks_surface %d 件）"
+              % (_PLATFORM_ID, _ag_hooks, n_files))
+        if miss_reg:
+            print("!! 端注册面（config/hooks.json 或 skills.json）缺 %d 项：%s" % (len(miss_reg), ", ".join(miss_reg)))
+        if miss_file:
+            print("!! 脚本未落盘 %d 件：%s" % (len(miss_file), ", ".join(sorted(set(miss_file)))))
+        if miss_rd:
+            print("!! 规则数据缺失 %d 件：%s" % (len(miss_rd), ", ".join(miss_rd)))
+        if miss_reg or miss_file or miss_rd:
+            return 1
+        print("✅ 本端交付面 %d/%d 钩子已落盘并注册（Antigravity config/hooks.json + skills.json）%s"
               % (n_files, n_files, " · 规则层就位" if mc else ""))
         return 0
     zcode_form = (_PLATFORM_ID not in (None, "", "workbuddy")
@@ -2560,6 +2645,40 @@ def _parse_cap_text(raw):
         return _mini_yaml(raw)
 
 
+def resolve_install_entry(cap, platform_key=None):
+    """按操作系统从 capability 派生端 setup 入口（端名无关）。
+
+    新声明优先：``install_entries: {posix: setup.sh, windows: setup.ps1}``；
+    未声明的平台继续沿用既有 ``install_entry`` / ``setup.sh``，因此其他端行为不变。
+    """
+    caps = cap.get("capabilities") or {}
+    platform_key = platform_key or ("windows" if os.name == "nt" else "posix")
+    entries = caps.get("install_entries") or cap.get("install_entries") or {}
+    if isinstance(entries, dict) and entries.get(platform_key):
+        return str(entries[platform_key])
+    return str(caps.get("install_entry") or cap.get("install_entry") or "setup.sh")
+
+
+def build_setup_command(entry, script_path, mc="", dry_run=False):
+    """把能力声明的入口翻译成可执行命令；bash 契约保持原样，ps1 用命名参数。"""
+    if str(entry).lower().endswith(".ps1"):
+        if os.name == "nt":
+            runtime = shutil.which("powershell") or shutil.which("powershell.exe") or shutil.which("pwsh")
+        else:
+            runtime = shutil.which("pwsh")
+        cmd = [runtime or "pwsh", "-NoLogo", "-NoProfile", "-NonInteractive",
+               "-ExecutionPolicy", "Bypass", "-File", script_path]
+        if mc:
+            cmd.extend(["-MemoryCenter", mc])
+        if dry_run:
+            cmd.append("-DryRun")
+        return cmd
+    cmd = ["bash", script_path]
+    if mc:
+        cmd.append(mc)
+    if dry_run:
+        cmd.append("--dry-run")
+    return cmd
 
 
 # ── 脱敏归一（2026-10-07 · deploy_script_center 同名冲突判据单一真源）──────
@@ -3301,6 +3420,7 @@ def main():
             #   （2026-11-01 沙箱实跑 autoclaw exit=1 实锤）。修法=补第 3 种形态，
             #   路径与核验面 L1862 同源（⛔同源不同面＝同型假红制造机）。
             "openclaw_plugins": os.path.join(cfg_root, "openclaw.json"),
+            "antigravity_config_hooks": os.path.join(cfg_root, "config", "hooks.json"),
         }
         if _reg_face in _REG_FACE_MAP:
             SETTINGS = _REG_FACE_MAP[_reg_face]
@@ -3337,10 +3457,10 @@ def main():
             # ─── 端 setup 委派 = 所有非占位端的公共步骤（2026-10-03 条文13扩展·与钩子形态解耦）───
             # 旧逻辑只在 hooks_alternative=true 时委派 ⇒ hermes(hooks_event=true)/doubaowork
             # (hooks_alternative=false) 的端部署脚本永不执行——状态表「✅完整」实装零端件（假绿·条文5）。
-            # 新逻辑：一律查 install_entry（缺省回退 setup.sh，兼容 autoclaw 等既有端）；端确不适用
-            # 自动委派须显式声明 setup_dispatch: manual（⛔静默不委派=隐式假绿回归）。
+            # 新逻辑：一律按能力声明派生入口（install_entries 平台覆盖 › install_entry › setup.sh）；
+            # 端确不适用自动委派须显式声明 setup_dispatch: manual（⛔静默不委派=隐式假绿回归）。
             _caps = cap.get("capabilities", {})
-            entry = _caps.get("install_entry") or cap.get("install_entry") or "setup.sh"
+            entry = resolve_install_entry(cap)
             alt_setup = os.path.join(PKG, "adapters", _plat_args.platform, entry)
             if (_caps.get("setup_dispatch") or cap.get("setup_dispatch")) == "manual":
                 print(f"ℹ️ 本端({_plat_args.platform})声明 setup_dispatch: manual——端专属部署由端 AI 按 adapters/{_plat_args.platform}/ 内文档执行（显式声明·非静默跳过）")
@@ -3351,30 +3471,27 @@ def main():
                 #    ⇒ mc_arg 为空 ⇒ setup.sh 报「未给记忆共享中心路径」rc=2（本端实测）。
                 #    以 argparse 解析结果为准（位置参数 mc），⛔ 不猜末尾 token。
                 mc_arg = _plat_args.mc or ""
-                _sp_cmd = ["bash", alt_setup]
+                _dry_run = "--dry-run" in sys.argv
+                _sp_cmd = build_setup_command(entry, alt_setup, mc_arg, _dry_run)
+                _setup_runtime = "PowerShell" if str(entry).lower().endswith(".ps1") else "bash"
                 _env = dict(os.environ)
                 # 🔴 2026-10-11 沙箱实测逮到的真污染：本委派从不传 cfg_root ⇒ setup.sh 回落
                 #   它自己的默认值 `$HOME/.hermes` ⇒ 隔离验证时插件/备份/三关闸门全落在
                 #   **真机运行面**（实测：真机 plugins 被包内投影覆写、doenglingz/backups 多出
                 #   一份、__pycache__ 重生）。铁律「会写运行面的闸须带隔离 cfg_root」的**委派侧**
                 #   欠账——闸自身有 --cfg-root，委派时没透传 = 隔离链断在中间。
-                #   setup.sh 的取值入口 = DOENGLINGZ_CONFIG_DIR（其 L17·缺省 $HOME/.hermes）。
+                #   setup.sh / setup.ps1 的取值入口 = DOENGLINGZ_CONFIG_DIR。
                 if _CFG_ROOT_ABS:
                     _env["DOENGLINGZ_CONFIG_DIR"] = _CFG_ROOT_ABS
                 # C30（2026-10-15）：装机链自证标志——安装器自己知道「此刻 MC 本就该是空的/未成型」
                 # （INSTALL 主命令场景：新手先建空文件夹再跑）。端 setup 见此标志把空/未成型 MC
                 # 判 ⏳ 中途态继续落端件；⛔ 非空且无指纹仍硬拒（人直跑 setup.sh 无此标志=原守卫完整）。
                 _env["BLT_INSTALL_CHAIN"] = "1"
-                # 参数顺序：MC 必须作第一个位置参数（setup.sh 用法 `bash setup.sh "<MC>"`），
-                # --dry-run 其后；本端实测旧顺序（--dry-run 在前）会被 setup 当 "没给 MC" 拒。
-                if mc_arg:
-                    _sp_cmd.append(mc_arg)
-                if "--dry-run" in sys.argv:
-                    # dry-run 双通道穿透：DRY=1 环境变量（traework/qodercn 等读环境变量）+
-                    # --dry-run 位置参数（doubaowork/hermes 读参数）——⛔不许"看着像演练、实际写盘"
-                    _sp_cmd.append("--dry-run")
+                # bash 端保持 MC 位置参数 + --dry-run；PowerShell 端由 build_setup_command
+                # 翻译为 -MemoryCenter / -DryRun，避免把 bash 契约硬套到 Windows。
+                if _dry_run:
                     _env["DRY"] = "1"
-                print(f"ℹ️ 委派端部署入口 {entry}（install_entry 单一真源·条文13·所有非占位端统一委派）")
+                print(f"ℹ️ 委派端部署入口 {entry}（{_setup_runtime}·install_entries/install_entry 单一真源·条文13）")
                 # ⚠️ 2026-11-01 D8 顺序根治：端 setup 写的注册面里，钩子命令路径择优查的是
                 #   「①<CFG>/hooks/<name>＝端上副本 ②<MC>/脚本中心/**/<name>＝作者态」⇒
                 #   委派时 <CFG>/hooks/ 还空（② 钩子部署在其后）⇒ 择优**回落 MC 路径**
@@ -3399,9 +3516,8 @@ def main():
                     #    修法=起不来即按「端接入未完成」降级不阻塞（沿用本段既有 rc≠0 语义·
                     #    ⛔不谎称端接入已完成·显形告警）。
                     rc = 127
-                    print(f"❌ 端 setup({entry}) 无法启动（{e}）——本端委派需 bash 运行时"
-                          f"（Windows 无 git-bash/WSL 时会走到这条）·端接入未完成"
-                          f"（降级不阻塞·公共资产继续部署）")
+                    print(f"❌ 端 setup({entry}) 无法启动（{e}）——本端委派需 {_setup_runtime} 运行时"
+                          f"·端接入未完成（降级不阻塞·公共资产继续部署）")
                 if rc == 3:
                     # 端 setup 退出码 3 = 文件已全量落盘·仅「待手动收尾项」(受限的 launchd 注册)未完成
                     # → 降级不阻塞(条文16)：记入 _pending_manual，继续装公共资产（⛔不整体中止）
@@ -3464,20 +3580,28 @@ def main():
         # P11 根治（2026-10-19）：端 setup.sh 委派的 [4/5] 建链跑在④落位之前（时序倒置恒 0/10 却 rc=0）
         # ⇒ 落位后对有 setup.sh 的端触发 --relink-skills 复链巡检；不足 10 判非零，⛔ rc=0 收场
         if not a.dry_run and _plat_args.platform not in (None, "", "workbuddy"):
-            _sh = os.path.join(PKG, "adapters", str(_plat_args.platform), "setup.sh")
-            if os.path.isfile(_sh):
-                import subprocess as _sp2
-                # F5（审查 2026-10-19）：委派三件套=expanduser + 隔离 cfg_root env + 链内标志，
-                # 与 L2618 沙箱污染铁律同口径；缺 BLT_INSTALL_CHAIN 会把合法中途态误判硬拒。
-                _env2 = dict(os.environ)
-                _env2["BLT_INSTALL_CHAIN"] = "1"
-                if _CFG_ROOT_ABS:
-                    _env2["QODERCN_HOME"] = _CFG_ROOT_ABS
-                _rr = _sp2.run(["bash", _sh, os.path.expanduser(str(_mc0)), "--relink-skills"], env=_env2)
-                if _rr.returncode != 0:
-                    print("!! Skill 复链巡检失败（rc=%d）：落位后软链必须 10/10 在位（P11）" % _rr.returncode)
+            _relink_entry = resolve_install_entry(cap)
+            if cap.get("relink_skills") is True and _relink_entry.lower().endswith(".sh"):
+                _sh = os.path.join(PKG, "adapters", str(_plat_args.platform), _relink_entry)
+                if os.path.isfile(_sh):
+                    import subprocess as _sp2
+                    # F5（审查 2026-10-19）：委派三件套=expanduser + 隔离 cfg_root env + 链内标志，
+                    # 与 L2618 沙箱污染铁律同口径；缺 BLT_INSTALL_CHAIN 会把合法中途态误判硬拒。
+                    _env2 = dict(os.environ)
+                    _env2["BLT_INSTALL_CHAIN"] = "1"
+                    if _CFG_ROOT_ABS:
+                        _env2["DOENGLINGZ_CONFIG_DIR"] = _CFG_ROOT_ABS
+                        _env2["QODERCN_HOME"] = _CFG_ROOT_ABS
+                    _rr = _sp2.run(["bash", _sh, os.path.expanduser(str(_mc0)), "--relink-skills"], env=_env2)
+                    if _rr.returncode != 0:
+                        print("!! Skill 复链巡检失败（rc=%d）：落位后软链必须 10/10 在位（P11）" % _rr.returncode)
+                        sys.exit(1)
+                    print("✅ Skill 复链巡检通过（落位后 [4/5] 重跑·10 链在位）")
+                else:
+                    print("!! relink_skills=true 但 setup.sh 不可达：%s" % _sh)
                     sys.exit(1)
-                print("✅ Skill 复链巡检通过（落位后 [4/5] 重跑·10 链在位）")
+            else:
+                print("ℹ️ 本端未声明可用的 relink_skills/setup.sh，跳过复链巡检（能力声明·非静默）")
         sys.exit(0)
 
     if a.verify:

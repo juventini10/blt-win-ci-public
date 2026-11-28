@@ -48,7 +48,7 @@ __version__ = "v1.4"
 
 REPO_ROOT = Path(os.path.expanduser("[记忆共享中心]"))
 EXEMPT_FILE = REPO_ROOT / "开发工具" / "path_migration_sweep_exemptions.json"
-HEARTBEAT = REPO_ROOT / "开发工具" / "logs" / "path_migration_sweep.heartbeat"
+HEARTBEAT = REPO_ROOT / "脚本中心" / "logs" / "runtime" / "path_migration_sweep.heartbeat"  # 2026-11-03 路径同源回扫：扫查闸自身归位（本闸监控迁移漏改，不能留迁移旧位；EXEMPT_FILE 不动=活体消费件在 开发工具/ 本体非 logs 域）
 SELF = Path(__file__).name
 
 # ── 病灶模式（v1）──

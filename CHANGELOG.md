@@ -35,6 +35,92 @@
 
 <!-- LAST-PUBLISHED: 2.2.10 (GitHub release v2.2.10 · 2026-10-23 · 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。2026-10-27 补记：v2.2.10 发布时本行漏上移（停 2.2.9）＝issue#8 实证的版本漂移一环，本批追认上移。） -->
 
+## [2.2.15] — 2026-11-27
+
+- **发布前根治批次（修复级）**：版本宣称统一到 2.2.15；支持账按 12 个真实 `capability.yaml` 重建，README/INSTALL/组件账同口径；组件规则账重派生到 v8.59。
+- **Windows KB 语义升级**：venv Python 路径按平台派生（Windows=`Scripts/python.exe`，POSIX=`bin/python`）；L4 检查器改为局部 AST 判定，不再因文件别处有平台信号而整文件豁免。
+- **装机检索验收**：e2e 增加非空卡池真实 `search_kb` 行为腿，语义命中与降级态分账；step7 同步验收口径。
+- **发布工具与闭环**：D9 噪声模式补齐、daily-buddy 完整性门禁入包、smoke 增加 README 版本载体与端集合双向对账、Loop `pending_review` 欠账清零。
+- **成长箱发布面**：修复 `growth_chain.sh` 全角变量边界与 `stats.py` 非法转义告警；链自测 9 棒、统计写回自测 7/7。
+- **独立审查收口**：WorkBuddy 钩子数统一 40；LobsterAI 区分“适配层进包”与“端到端可装”；清除 zwork/hermes/minimax 作者路径；`--deploy-skills` 复链改为能力声明驱动；three-way 增加逐文件哈希；`search_kb --status` 校验模型标签与向量文件可读性；L4 文件消失竞态显形；语义升级回滚失败不再吞错。
+- **Antigravity**：双平台适配器随本版正式入包，Windows 主链接入 `setup.ps1`，运行期 MC/config 根从声明解析；直跑 setup 自动补最小 runtime_paths，三别名配置根与 hook adapter 同口径，升级刷新共享 helper，hook 超时与子进程预算对齐；POSIX/Windows CI 双行为腿改测 `ANTIGRAVITY_CONFIG_DIR` 失败别名。
+
+### Antigravity 端整块入包（零版本变更·2026-11-27·Antigravity 端·用户令「建立实践子文件并写入安装包 + 升L7」）
+
+- **⚠️ 本条不升版本号、不产 `.zip`、不触 `archive_release()`**（按条文 84 窄口径入包，待发版窗口统一归档）。
+- **新增端目录 `adapters/antigravity/`（双平台成对交付）**：
+  - `capability.yaml`：`hooks_registration_face: antigravity_config_hooks`、`hooks_registration: setup`、`hooks_surface.delivered` 18 项、`system_file_paths` 5 键映射与 `missing_semantics` 全声明；
+  - `templates/{GEMINI,doenglingz-core-header}.md` + `rules/{core-identity,core-soul,core-user,core-memory,cross-end-guard,context-snapshot}.md`：全脱敏零作者路径、统一 `trigger: always_on | model_decision`（禁 `alwaysApply: true`）；
+  - `hooks/{antigravity_hook_adapter,antigravity_title_namer,register_antigravity}.py`：统一适配器 v1.3 / 标题适配器 v1.1（V9 Win UTF-8 守卫 + 兼容作者嵌套与装机压平双路径自发现）+ `hooks.json`/`skills.json` 单点原子写入与读回核验器；
+  - `setup.sh`（macOS/Linux 7 步幂等）+ `setup.ps1`（Windows PowerShell 5.1/7 7 步幂等，单 UTF-8 BOM + `Find-Python` 跳 WindowsApps 别名，AST 语法零错）+ `README.md`（含 `%TEMP%` 沙箱声明）。
+- **配套更新**：`install_scripts.py` `_REG_FACE_MAP` 新增 `antigravity_config_hooks` 及 `verify_deployed` 新增 `antigravity_form` 分支；`adapters/CAPABILITY-MATRIX.md` 由 `gen_capability_matrix.py` 重建为 **14 端 × 11 能力**（`--check` 幂等通过）。
+- **验收**：隔离沙箱演练（`DRY_RC=0` / 0 写入）+ 首装（`SANDBOX_RUN1_RC=0`·7 rules 14,764 B + `hooks.json` 4/4 + `skills.json`）+ 二跑幂等（`SANDBOX_RUN2_RC=0`·9 处 `[keep]`/`[=]`）；`install_scripts --verify --platform antigravity` 18/18 通过；Windows 真机实跑诚实挂账待 CI/真机补证。
+- **同日清零包内存量 P1 红灯**：同步修复源侧与包内 `references/skills/sucair/scripts/assign_kb_no.py` 裸 `import fcntl` 与硬编码 `/tmp`（改为 `try/except ImportError` 守卫 + Windows `msvcrt` 回落锁 + `tempfile.gettempdir()`），全包 `platform_compat.py` 缺陷 `1→0`、`install_scripts --verify --platform antigravity` 不跳过表面闸全绿 `rc=0`。
+
+### 事件腿接线根治（零版本变更·2026-11-04·Qoder Desktop 端·用户令「现在接」）
+
+- **⚠️ 本条不升版本号、不构成发布物**：真机装机沙箱 e2e（Mac/Win）未跑（承 2026-10-13 挂账「真机项随下次发布跑」）。此刻 bump 版本＝把计划态写成既成态（PAT-020 族），故只记更新文件面。
+- **改了什么**：`install_scripts.py` ROSTER 新增一行 `("PreToolUse", ".", "references/digital-twin/devtools", "doenglingz_skill_onduty_tier_promote.py", [])`。ROSTER 条目数 **39 → 40**（`git show HEAD` 版对照实测，非估算）。
+- **治什么**：promote 件自 2026-10-12 随包落盘（`references/digital-twin/devtools/` 在位·10929B·脱敏形态 `[记忆共享中心]`＋构建链 V9 Win UTF-8 guard 注入·与源侧差异属正常脱敏非漂移），但 ROSTER 从不注册它 ⇒ 文件在、腿不响——装机端拿不到「主动调用 Skill 自动升 D3」能力。同表 137-139 行 injector/twin 两件早有同目录先例，本次为补齐而非新造形态。
+- **两项实证（决定挂载形态安全，非推断）**：
+  ① `register_hooks` 生成条目**不带 matcher**（ROSTER 无 matcher 列）⇒ 本件以全工具触发挂载。功能无害：脚本第 5-6 行 `toolName!="Skill" → return 0` 位于 `_log` 之前早退，不刷屏、不误升档（作者侧 11-04 07:05 活证同码路径）。
+  ② `_hook_command` 对 `doenglingz_*`/`twin_*` 前缀件在非WB端**自动注入** `DOENGLINGZ_CONFIG_DIR`（实测 True），故本行无需额外配置即拿到正确 state 落点。
+- **⚠️ 已知残留（不在本行夹带·另立工单）**：`DOENGLINGZ_SRC` 全 installer 出现 **0 次** ⇒ 装机端 promote 行落 `src=unknown`。定性＝**先于本行存在的跨件存量**（同表 injector 行亦不带 `--src`，其 line 147 明写「判不出→返回 ""·⛔不猜不默认·下游按 unknown 落账·宁缺勿假」）；影响面＝审计归属读数，**不影响升档**（`declare_guard._expected_tier()` 只按 session_id 取最近 d_tier 行，不比 src；`doenglingz_guard.py:259` 比 src 但读 w1 行非 d_tier 行）。根治需给 ROSTER 加 args/env 列（涉 deploy_hooks/register_hooks/--verify 三处同源），工单见 `自定义层/待完成工作/2026-11-04-ROSTER-args列与baseline静默退账工单.md`。
+- **验证面**：沙箱 `HOME=/tmp/qd_sandbox BLT_SKIP_SURFACE_GATE=1 --dry-run --platform qodercn` exit 0，②部署 47 件／③注册 47 条；`package_integrity_check.py` 改前改后**读数完全一致**（新增 1/0/0/0/0/2·baseline 存量 16/0/0/0/0/3）⇒ 本行未引入新红，那 3 项为包面既有红灯（clock-loop 点名 `spec_gate.py`/`skill_pack_completeness.py` 不在包内·与本次无关·归属当窗）。
+- **⛔ 不宣称**：未做真机装机验证；未宣称装机端 D3 升档已端到端跑通（作者侧本机实挂活证 ≠ 包面交付验证）。
+- **同批续做（08:2x·用户令「符合愿景彻底根治处理」）**：
+  ① `_hook_command` 对 `doenglingz_*`/`twin_*` 件注入 `DOENGLINGZ_SRC=_PLATFORM_ID`，**Trae 系双端显式排除**
+     （二者物理共用同一个 hooks.json，注入字面端名＝复现 2026-09-09「签名串端」事故形状）；三例实测见工单件①。
+  ② 发布器侧 `package_integrity_check.py` 加**退账举证闸**：`--update-baseline` 遇 baseline 条目减少
+     必须带 `--retire-note`，否则 exit 1 拒写并逐腿列出；放行则写入 `package-integrity-retire-log.jsonl` 留痕。
+     由来＝10-13 登记的「promote 件腿B 判尸体·baseline 存量 9/1/0/0/0/0」今日实读 legB=0 而缺口本体未修，
+     证明覆写式重算是一条**不需要修复就能退账**的通道。首次运行即显形 `route_traework_patrol.sh`/`run.sh` 两类待退账项。
+  ③ 腿A/腿F 的「作者侧件」判定**并入 author-qa-exclude.json 单源**（原各读硬编码 2 件表，
+     导致 run.sh 已登记 6 条仍报红＝登记面与判定面两本账）；作用域分治：items 按技能限定、新增
+     `shared_center_qa` 走全局 basename。读数：腿F 新增 2→0。⛔真 baseline 本次不更新（更新需带理由）。
+  ④ 新增守卫 `脚本中心/守卫/empty_commit_guard.py` v1.0 接入 pre-commit 链（并发索引重建吞 staged 的类根治·沙箱 6/6）。
+- **⚠️ 顺带显形的真缺陷（不在本段处置范围·待用户判）**：`panel_alert.sh` 源侧存在于 `脚本中心/内容创作/`，
+  被随包件 `panel_live_watch.sh` 以 `$MC_ROOT/脚本中心/...` 部署承诺形态调用，但**不在包内**
+  ⇒ 装机端重渲染失败时的告警显形通道自身不可达（腿A 判新增 1）。⛔未为变绿豁免，⛔未擅自塞件入包。
+  ⟶ **11-04 09:0x 订正**：本段「不在包内／被调方不在包内」的定性 ⛔作废——该件 11-03 就在盘上但**未入库**（`git ls-files` 不认），真因与更深第二处见下一条①；原句按原文保留不改写（历史可查）。
+
+- **同批续做（09:0x·用户令「符合愿景最优解根治处理」·仍零版本变更）**：
+  ① **告警出口真成因订正**（⛔上方「panel_alert.sh 不在包内」的定性作废，见前一行指针）：
+     该件 11-03 就在盘上但 `git ls-files` 不认＝**未入库**，而发布物由 git 构树 ⇒ 端用户拿不到的真因是"未入库"不是"未落件"。
+     更深第二处＝helper 自己按 `$HOME/个人AI档案` 二次猜根，调用方已解析对 MC_ROOT 却没传下去：
+     装机端 MC 改名时告警落到不存在目录 → 写一行降级文本进"告警本该去喊的那个日志" → exit 0，告警从未发出；
+     作者机 MC 恰好就叫这名＝100% 测不出（06 §5.7 同族病）。
+     修法＝调用方 `resolve_py` 三档候选定位 + `MEMORY_CENTER="$MC_ROOT"` 显式传根；不可达分支写 WARN 入日志。
+     取证（/tmp 夹具·MC 名「我的记忆中心」·hook_protocol 用 stub）：不传根→`hook_protocol 不可达`（无告警）／传根→`🔔 ALERT FIRED`；
+     `resolve_py` 另测平铺命中·子目录命中·缺件 EMPTY 三态。`bash -n` 过。
+     登记＝`mirror-manifest.json` 新增 `scripts-panel-alert-sh`（落点唯一，⛔再造 hooks/devtools 副本＝三本账）。
+  ② **`git_commit_safe.sh` 包内三份＝无主副本，10 天漂移已补**：manifest 零登记 ⇒ 源侧 10-15 根治
+     「把 no-op 当失败」＋摘 `commit --no-verify`（原状＝基础设施把自己 12 道 pre-commit 闸绕空）从未投影，包内三份与源侧分叉 51 行。
+     本轮补三条镜像条目（scripts/hooks/devtools 三落点）并投影：源≡包 0 差异·三目录同名一致性需人判=0·隐私门禁 RED=0·`package_integrity_check` 新增 0/0/0/0/0/0。
+  ③ **退账举证闸首次实战使用**：baseline **19 → 3**，16 条逐类举证写入
+     `开发工具/buluotuo-release-sync/package-integrity-retire-log.jsonl`（dropped_count=16）。
+     14 条由发布器新增的 **v2.9 自测区闸**机械接住（`def *self*test*` 体内的参数假想件不是部署承诺·变异检验 6/6 非恒真）；
+     1 条 `route_traework_patrol.sh` 系 10-27 提交 `9b159c1a6`「traework 死配置删除」**真修复**后未回写 baseline（登记滞后非判据松动）；
+     1 条 legF `run.sh` 已入 `author-qa-exclude.json` 单源豁免面（在册 6 条）。
+     ⛔ 三条真开口保留未退：legA `reply_format_guard.py`／legF `skill_neutrality_check.py`·`skill_source_health_check.py`。
+  ④ **发布器自身一处自造缺陷修**：退账闸的"指路"行内嵌双引号 → 拒绝分支抛 NameError，
+     即这道为"举证"而生的闸在自己报错时崩成栈（举证指引丢失）。实测修前 rc=1 尾随 Traceback，修后五行指路完整。
+  ⑤ ⚠️ **本批显形、⛔未擅自处置的发布面开口**：`pre-commit-chain.sh` 本身不在包内，且链点名的 16 道守卫里
+     `empty_commit_guard.py`（本批新建）与 `skill_body_integrity_guard.py`（10-23 建）包内无源件
+     ⇒ 端用户机现状＝**0 道提交闸**（作者机 12 道）。补齐＝让端用户的自动提交开始被闸拦，是发布面行为变更，
+     待用户裁＋随真机 e2e 一起做（工单二·仍开口项）。
+- **⛔ 不宣称（本段同口径）**：仍未做真机装机 e2e；本段全部为"件与链"层面的修复与登记，不构成发布物。
+## [2.2.14] — 2026-11-03
+
+- **包面溯源治理三项（修复级·2026-11-03）**——起因＝对 2026-11-03 复核报告的 40+ 张病灶卡做跨面存在性复测（包面 v2.2.13 ↔ 作者机 macOS），确认一批在 Windows 工作副本上治好的东西没有回流到发布物：
+  - **C1 守卫规则真源补位（新装端 fail-open 根治）**：`route_guard_audit.py` 头部自述「规则唯一住所＝route_guard_config.json」，而包面 **0 份**该件 ⇒ 新装端首跑 `load_rules()` 必失败 → 写 `guard_config_missing` 留痕 + **空规则＝fail-open（守卫对端用户恒不检测）**。修法＝补真源文件本体 `references/scripts/route_guard_config.json`（rules 3 条与作者机逐字节一致·家目录前缀降为 `[记忆共享中心]` 占位符）。⛔未造生成器：再引入常量＝第二处真相源，正踩「两处实现必漂移」。装后实测：`load_rules()` 读到 3 条、零 missing 留痕。
+  - **C3 「声明优先」分支死代码根治（4 副本）**：`_resolve_mc()` 调 `_m.get("archive_root")`，而 `runtime_paths.py` 函数表只有 `_default_file/load/reset_cache/rp/has/write/main` ⇒ 恒 AttributeError 且被下方 `except Exception: pass` 吞掉 ⇒ 该分支自建立起从未生效（实测：修前返回 `<MC>/脚本中心`、修后返回声明的 `个人AI档案`）。修法＝改真 API `rp("archive_root", optional=True)`；4 份同修（`references/hooks`、`references/scripts`、`references/digital-twin/devtools`、作者机 `脚本中心/守卫/`），修后 md5 仍一致、编译全过。
+  - **C4 静默失败零基线防腐闸入包**：新增 `silent_except_lint.py` ＋ `silent_except_exempt.json`（豁免注册表·⛔无依据不许加）＋ `silent_except_baseline.json`——AST 扫「`except` handler body 全为 `Pass/Ellipsis`」的三种形态（bare/broad/narrow），基线 **2136 处 / 952 文件 / 957 .py**，**新增即红**。作者机原 0/0＝报告所称的「零基线防腐」在本包从未有机械承接。
+- **E4 同名组内容锁入包（分裂真源根治）**：新增 `same_name_lock.py` ＋ `same_name_lock_baseline.json`——包面同名组 342、其中内容分叉 **82 组**（注：`SKILL.md` 一组就 18 个不同 md5），此前无任何门禁拦得住；⛔不用「全部改硬链接」（跨卷/跨端不可移植）。修法＝同名组允许存在，但内容登记后不得再变：新增分叉组红／既有分叉组被改红／全同组转分叉红。
+- **两道新门禁的自验（放行＋拦截双关·#S1018）**：lint 放行 `GATE:PASS 2136 <= 基线 2136` rc=0｜掺 1 处 `except: pass` → rc=1；锁放行 `GATE:PASS 分叉组 82` rc=0｜改 1 个分叉组成员 → rc=1。两测均在 `/tmp` 包副本上做，真包零残留。
+- **交付集变更**：包内新增 5 件（`silent_except_lint.py` / `silent_except_exempt.json` / `silent_except_baseline.json` / `same_name_lock.py` / `same_name_lock_baseline.json` / `references/scripts/route_guard_config.json` 共 6 件，其中 route_guard_config.json 归 C1）——它们随 `references/scripts` 全量落地到 `<记忆共享中心>/脚本中心/`，**不入 hook 注册面**（纯离线门禁，零运行时开销）。
+- ⚠️本批**版本号已进位 2.2.14**（修复级·《版本命名规范》§1 X.Y.Z 口径）；宣称位 7 处同步（version.md / component-versions.json / INSTALL.md×3 / step7-verification.md / 盲审检查清单.md / rollback.sh / rollback.ps1）。
+
 ## [2.2.13] — 2026-11-01
 
 - **MiniMax Code 端装机链三处缺陷根治（装机链根治·2026-11-01·MiniMax Code 端）**——起因＝用户问「相关你的东西，要让用户通过安装包能正常安装使用」⇒ 沙箱**全新安装实跑**（非 dry-run·隔离 cfg-root）暴露三处断链（此前无人跑过全新机链路·作者机因 `~/.minimax/skills` 早已存在而掩盖 D3）：
@@ -111,6 +197,9 @@
 - **[未发版] 续·立项执行（同日·作者令「去做·确保用户完整享受所有功能」）**：①**端实体模板交付落地**——`adapters/zwork/templates/{SOUL,AGENTS}.md` 生成（源=端真源 v1.3/v2.5 程序化脱敏：作者×63→你·薛/皮叔→作者/体系·表格控宽数值→指针化·路径→[记忆共享中心] 占位符·9+9 项自检全绿含标记对 4/4 与署名行端化）；②setup.sh v0.2→**v0.3**：[2/4] 增**首装交付腿**（缺则模板落位·[记忆共享中心]→真 MC·在场=对账 ⛔覆盖·条文48）；③**沙箱全新机全链实测（setup 级）**：隔离 HOME+隔离 MC 实跑——首装交付 ✓（占位符落位·标记对×3·5.5 在场）＋TSL 校验器部署 ✓＋桥已建且指向沙箱真源（内容作者=0）✓＋技能根合并 +2 ✓＋审批腿 🟡 引导路径 ✓（沙箱无 DB=预期）＋二次运行全幂等 ✓；exit ✅。**遗留⏳**：install_scripts.py 全件链+真新机实机实测；K2 切片库/W2 心跳=M7 域随数字分身完整版单装。
 - **[未发版] 续·清零令轮（同日·作者斥「怎么老是遗留？能不能做完」）**：①**孪生台账 §4.8 登记解阻塞**——sh_only 附 basis（launchd 专属·Windows 无守护形态·段内 Darwin/else 自处）；⚠️首改包内投影件 references/twin-sections.json 被 mirror-sync 按源覆盖（投影件纪律再实证）→改源 `脚本中心/守卫/twin-sections.json`＋mirror-sync --force --only scripts-twin-sections-json 推送。②**create_launchd_task 三目录同名异内容根治**（安装器拒装第二阻断）：源 `脚本中心/安装发布/create_launchd_task.sh` 升日志中心默认（$HOME/Library/Logs/buluotuo·与 zhangyan#2/§4.8 同设计）＋manifest 补登 scripts-create-launchd-task-sh（同源双投影）＋--force --only 双推送→两副本一致 ✓。③**安装器全件链沙箱 exit 0**（隔离 HOME+MC）：公共资产部署＋端 setup 委派收口；清单 ❌ 项（数字分身已造芯/Skill 0 个）＝用户 AI 引导步骤设计内非缺陷。④**桥注入验收**＝定时任务真新会话机械探针（已排程·判据=新会话上下文现「🔴 本文件在 Zwork」）。**遗留清零声明**：install_scripts 全件链+沙箱全新机=已做；真新机实机=物理边界（需一台真机·事实非任务）；造芯/Skill 安装=用户引导流程（设计内）；W2 心跳/切片库=M7 设计域（用户机由完整版单装/引导流程建立）。
 - **[未发版] 续·裁决执行（同日）**：①`adapters/execution-guidelines-脱敏评估.md` v2.0 复位重建（现行脱敏规则唯一真源·裁定链+进包/剥离清单+副本治理·脱敏自查无私人数值·原 v1.x 误判版确认不在盘）②hermes eg 指针修（包根→adapters 路径）③各端 AGENTS.md 边界注记订正（「铁律剥离」→「按 09-23 裁决进包」·指针复活·范围=Zwork+旧客户端主 workspace+旧客户端 agents/* workspace·同文替换逐字全等保持）。
+- **[未发版] 续·注入正门桥轮（2026-11-03·Zwork 端·用户问「这个问题没有被带入到安装包吧？或者说需要更新安装包么」）**：①**缺陷定性**——dist 实证（AutoClaw2 main.cjs wMo()）：AGENTS.md 装配=adn=[.zwork/.zcode/.claude] 三槽**首个存在者胜出**·~/.pi/agent 桥仅三槽全空兜底 ⇒ 本包 [4a] 建的兜底桥在新装机上=「装机抽奖」（装有 ZCode 端→被 ~/.zcode/AGENTS.md 顶替·Claude 用户→被 ~/.claude/CLAUDE.md 顶替·作者机 11-03 实证同病）；②**setup.sh v0.3→v0.4**——[4/4] 新增 **[4a-0] AGENTS.md 正门桥** `~/.zwork/AGENTS.md`→端真源（三态判定同款：在位跳过/改指/普通文件 fail-loud ⛔不覆盖用户文件·三槽首位命中后 .zcode/.claude 永不被扫及）·[4a] 兜底桥留任（注记改指正门）；③**验证**：bash -n ✓＋沙箱隔离 HOME 全跑 exit 0＋正门桥建链指向沙箱真源 ✓＋二跑幂等「在位跳过」✓。**关联**：作者机同日已手工正门归位（~/.zwork 软链·穿链验证 ✓）；Zwork 哲学夹 01-注入通道规范 v1.8。
+- **[未发版] 续·Qoder Desktop 端整块入包轮（2026-11-13·用户令「你是没有在安装包有适配的……是不是也按照其他工具一样，建个实践文件，然后再注入到安装包」）**：①**结构性缺口定性**——本端此前无 `adapters/qoderdesktop/`，装机只能走 qodercn 分支（＝同族端文档互当判据·违 T0 铁律5）或人工手补（换代即丢）；②**四值本端实测不抄 CN**：rules 语义=`~/.qoder/rules/` **目录内全件常驻**（复现 `python3 -c "import pathlib;p=pathlib.Path.home()/'.qoder/rules';print(len(list(p.glob('*.md'))), sum(1 for f in p.glob('*.md') if 'alwaysApply: true' in f.read_text(errors='replace')))"` → `8 5` ⇒ `alwaysApply` 非全局注入门·与 CN 同键不同义）·注册面 6 事件 23 条·配置根 `~/.qoder`·display_name/emoji；③**新增 7 件**：`rules/{core-soul,core-user,execution-guidelines}.md`（承载模板·含 `{称呼}` 占位符）＋`templates/{AGENTS,MEMORY,doenglingz-core-header}.md`＋`README.md`，配套 `setup.sh`（7 步·rules 四件实体渲染 / K2 恒驻核从 MC 切片组装 / AGENTS+MEMORY 落盘不覆盖 / skills 软链 10 / hooks 注册 / 读回自验）与 `hooks/register_hooks.py`（plan/apply/check 三模式·名单与 env/args **逐行消费** `capability.yaml` 的 `hooks_surface.delivered`·⛔不在 bash 另抄名单·备份+tmp+`os.replace` 原子写·只增不删·声明件不可达即拒写残缺名单）；④🔴**`hooks_registration: setup` 定案根因**：安装器 `_hook_command()`（install_scripts.py L1599-1627）命令形态只拼「解释器+路径」，参数面唯一能带的是 env，而全包仅 2 件读 `DOENGLINGZ_SRC` 且 `doenglingz_guard.py` `_SRC` 默认 **qodercn**、无 `--src` 时回落 `~/.qoder-cn/settings.json` ⇒ 走标准分支装机=分身台账/W1 水位线端归属写错=**签名串端**（2026-09-09 用户红线同型）；过渡期端 setup 单点写（安装器 ③ 跳过⇒仍单一写点·⛔双写），根治在共享件补 `DOENGLINGZ_SRC` 支路（工单件①续条·⛔不在端 bash 造第二套判端逻辑）；⑤**自逮 4 件仪器/文案缺陷**（本轮当场改净）：`register_hooks.py` plan 模式 format-string 崩（5 占位符 4 实参·一跑即死）·dry-run 复用真跑文案谎报 skills 计数·**`|| echo 0` 把占位符判据自身崩溃转成"0 个=干净"**（SyntaxError 被吞=假绿仪器同族，已改捕获 `pend_rc` 并计入 `PEND_FAIL`）·**`FAIL` 变量只加不消费**（[7/7] 原只看 `V_FAIL`，K2 头模板缺失这类打包缺陷可 rc=0 收场）；⑥🔴**新登记判据面缺口**：`synthesis_assert.py` 判据B（占位符清零）的 `SPEC`/`SYNTHETIC` 按 WB 形态只认平台目录根 SOUL/USER/IDENTITY/MEMORY，**不覆盖本端 `rules/core-*.md`** ⇒ 本端占位符清零无机械追（原 setup.sh `[待填]` 行谎称"判据B 会追"已改准为显式如实边界）；根治＝synthesis_assert 消费 `capability.yaml` 的 `system_file_paths`（本端已声明 5 键映射）按端解析落点（工单件②·一处改 13 端同受益）；⑦**发布面门禁转绿**：检查⑩ `单平台路径假设` 曾红 1 项（本端 README 沙盒行 `/tmp/…` 无平台声明）→ 按豁免 c 补 Windows `%TEMP%` 等价替换声明行，`platform_compat.py` 现 **0 缺陷 rc=0**；派生件 `adapters/CAPABILITY-MATRIX.md` 经 `gen_capability_matrix.py` 重建为 **13 端 × 11 能力**（`--check` 红→绿·diff 只增本端列·无他端行漂移）；⑧**验证**：`bash -n setup.sh` ✓＋`register_hooks.py` 编译 ✓＋隔离 HOME/隔离 `DOENGLINGZ_CONFIG_DIR` 真装 **rc=0**（rules 四件实体＋3 软链＋K2 核 14488 B·skills 10/10·hooks 新增 16 且读回 **16/16**·二跑全 `[keep]`/`[=]` 幂等）＋包内件隐私扫描零命中。**诚实边界⏳**：本端 `install_scripts.py --verify` 作者机真身读数与沙箱装机态不同（作者机非装机态·rules 无 execution-guidelines.md），另腿取证中；真新机实机=物理边界。
+- **[未发版] 续·§1.6 注册面判据根治（同日·由本端 verify 报「功能面 2/16」假红引出）**：①**缺陷定性**——`verify.sh` §1.6「delivered 逐件三查」的注册面按 plat **硬写分支**，缺端即落到末尾 else 读 `~/.zcode/cli/config.json`（zwork／hermes／minimaxcode／traecn 四次入包都踩过，本端 qoderdesktop 第五现；`grep` 证实 qodercn／workbuddy 亦无专属分支、同病未显形）。②🔴**修法 v1 被跨端回归推翻（自逮·记进判据）**——曾按 `identity.settings_json: true` **推断**注册面＝`<config_root>/settings.json`；本端修完 16/16 全绿，但用 `git archive HEAD` 导基线逐端比对后显形：该推断对 WorkBuddy 不成立，WB 是 **aggregator 形态**（实测其 `settings.json` 4 事件 10 条，Stop=`stop_hook_aggregator.py`、UPS=`ups_aggregator.py`），逐件直读把 WB 从 21 OK 打成 6 OK（19 条翻转＝**17 件新假红**）；且 HEAD 原有 21 OK 本身是"读 zcode config 却恰好同名"的**错位假绿**。⟹ 教训＝「我端全绿」不等于「修法无害」，同键不同形态的端不能用推断覆盖。③**修法 v2（现行）**——端在 `capability.yaml` 顶层**显式声明** `hooks_register_face`（值支持 `<CFG>` 占位＝argv[4] 的 `CFG_DIR`·与安装器同源⛔另算、`~` 展开、逗号分隔多文件），§1.6 只读声明、⛔不猜形态；**未声明端保持原 plat 分发行为**（⇒ WB 读数与 HEAD 逐字同形·零新增红）。声明方＝`adapters/qoderdesktop`（本端逐件直挂实证 6 事件 23 条·verify 16/16）、`adapters/qodercn`（19 事件 61 条·无 aggregator·26/26 OK）；`adapters/workbuddy` **故意不声明**（糊上去＝把 17 件假红送进门禁，本轮已实测过一次）。④**双向夹具**＝`开发工具/buluotuo-release-sync/tests/test_verify_regface_branch.py`（**9 腿**：正例 1／负例 5／变异 2／对照 1·代码现场抽自 verify.sh，内容锚 `delivered, gaps = section(`，⛔行号锚＝改文即漂、⛔复制实现＝第二本账；抽取或变异针命中≠1 ⇒ exit 2 仪器故障⛔当绿；N5 专把被推翻的"仅 settings_json 不声明面"推断钉成必红）实跑 9/9 rc=0。⑤**判据面同步**：clock-loop `references/pkg-checkup.md` 新增 Step B1.5s 并把**跨端回归升为 ✅DO 必跑腿**（判据＝他端不得出现新增 MISS/红·本端全绿不构成放行理由），随 clock-loop **v4.23.0** 发布；`记忆蓝图/04_系统文件设计/安装包设计哲学/01-安装包设计通用规范.md` 节点2 补 `hooks_register_face` 键定义与判据；实践文件 `附录A…Qoder Desktop端适配记录.md` 升 **v0.3**（新增**坑8＝推断式判据造 28 假红**＋工单件④⑤⑥）。⑥**三端隔离 §1.6 复跑读数**：qoderdesktop `{OK:16, ADV:6}`／qodercn `{OK:26, ADV:6}`／workbuddy `{OK:21, MISS:13, ADV:4}`（=HEAD 同形⇒未给他端造新假红）。本端全量 `verify --platform qoderdesktop` rc=1，3 项 FAIL 经 HEAD 导出复跑证实均为包级既有（自定义指令 F20 预期态／自陈待办／切片链⑬），非本轮引入。⑦⛔**不宣称**：WB 未声明其**真注册面**（聚合器 ROSTER 台账件）⇒ 该端逐件三查仍**结构性失明**，工单件⑥开口待 WB 侧作者补声明；真新机实机 e2e 仍未跑。
 
 ### 童灵 D2 收敛同步（零版本变更·2026-10-26·WB 端）
 

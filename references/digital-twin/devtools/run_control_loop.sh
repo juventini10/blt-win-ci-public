@@ -15,7 +15,7 @@ DEV="$MC/脚本中心"
 LOG="$MC/脚本中心/logs/runtime/control_loop.log"
 PY=/usr/bin/python3
 echo "=== control-loop $(date '+%Y-%m-%d %H:%M:%S') ===" >> "$LOG"
-"$PY" "$DEV/evolution_deviation.py" >> "$LOG" 2>&1
-"$PY" "$DEV/route_evolution_suggest.py" >> "$LOG" 2>&1
-"$PY" "$DEV/self_optimization_engine.py" >> "$LOG" 2>&1
+"$PY" "$DEV/记忆蒸馏/evolution_deviation.py" >> "$LOG" 2>&1
+"$PY" "$DEV/路由/route_evolution_suggest.py" >> "$LOG" 2>&1
+"$PY" "$DEV/记忆蒸馏/self_optimization_engine.py" >> "$LOG" 2>&1
 echo "=== done ===" >> "$LOG"

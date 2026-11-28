@@ -5,6 +5,7 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 ---
 ### v4.20.0 — 2026-10-28 16:2x（母卡 trust 接通：bp_index_verify 等价机验上线）
 
+- **2026-11-27 跨平台修复（scripts 实现级·不抬 SKILL 主版本）**：`scripts/assign_kb_no.py` 补齐 `fcntl` `try/except ImportError` 守卫 + Windows `msvcrt` 回落锁 + `tempfile.gettempdir()` 临时路径，消除全平台包 `platform_compat.py` P1 红灯；同步投影至全平台包副本。
 - 动因：蓝图卡任务卡 §十-6 挂账——46 母卡写 `trust:` 但引擎 `trust_of()` 只读 `verified:`，声明态≠运行态；皮叔 2026-10-28 授权按愿景自决。
 - 新增 `scripts/bp_index_verify.py` v1.0：母卡 source_files 在位级机验（⛔引文级=过度工程）；夹具 5/5（正/负/空集判红/目录缺/类型不误检）；REG:skip 登记=任务卡§四十八+本条。
 - 真跑读数：47 母卡｜过验 43 双写 `verified:[machine:bp_index_verify v1.0]`｜挂红 4（源文件声明 glob 花括号/迁移旧径不可机械回指=母卡真缺陷，转生成器修复需求，⛔升档）。

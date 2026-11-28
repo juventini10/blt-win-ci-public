@@ -82,12 +82,17 @@ def _detect_mc():
         v = os.environ.get(k)
         if v and os.path.isdir(os.path.expanduser(v)):
             return os.path.realpath(os.path.expanduser(v))
-    # ② 自我定位：本件位于 <MC>/脚本中心/（或 <MC>/开发工具/）⇒ 上溯两级
-    here = os.path.dirname(os.path.realpath(__file__))
-    for cand in (os.path.dirname(here),          # <MC>/脚本中心 → <MC>
-                 os.path.dirname(os.path.dirname(here))):  # 再兜一层（嵌套安装）
-        if cand and os.path.isdir(os.path.join(cand, "脚本中心")):
-            return cand
+    # ② 自我定位（根治·抗嵌套误判）：本件必在 <MC>/脚本中心/内容创作/ 下。
+    #    直接从本件位置反推——本件所在目录的上一级即真实 脚本中心，再上一级即 MC 根。
+    #    ⛔ 不再用「cand 下是否有 脚本中心 子目录」做判据：当存在
+    #        <MC>/脚本中心/脚本中心/ 这类嵌套目录时会误命中、返回错误根（实测 11-05
+    #        UPS 全 provider file_missing 即此因），导致路径双嵌、整链哑火。
+    here = os.path.dirname(os.path.realpath(__file__))      # .../脚本中心/内容创作
+    _sc = os.path.dirname(here)                            # .../脚本中心（本件真实所在）
+    _mc = os.path.dirname(_sc)                             # .../个人AI档案（MC 根）
+    if os.path.basename(_sc) == "脚本中心" and os.path.isfile(
+            os.path.join(_sc, "内容创作", "ups_aggregator.py")):
+        return _mc
     # ③ runtime_paths 声明（安装器写）
     try:
         _rp = os.path.expanduser("~/.hermes/doenglingz/runtime_paths.json")
@@ -98,15 +103,42 @@ def _detect_mc():
                 return os.path.dirname(os.path.realpath(_dv))
     except Exception:
         pass
-    # ④ HOME 候选（向后兼容）
-    for name in ("[记忆共享中心]",):
-        c = os.path.join(os.path.expanduser("~"), name)
-        if os.path.isdir(os.path.join(c, "脚本中心")):
-            return c
+    # ④ HOME 候选（向后兼容·**抗脱敏**）：
+    #    ⛔ 不写死「个人AI档案」目录名——脱敏会把它打成 `[记忆共享中心]` 还原成坏版本
+    #      （2026-11-05 实测：源侧写死的 个人AI档案 经 mirror-sync 脱敏后 == 包内坏版本，
+    #       造成「同步=没修」）。改用结构判定：HOME 下找「含 脚本中心/内容创作/
+    #       ups_aggregator.py 的真实目录」= MC 根——既抗脱敏，也规避 10-29 嵌套目录
+    #       误命中（判定精确到件，而非「cand 下是否有 脚本中心 子目录」）。
+    _home_root = os.path.expanduser("~")
+    if os.path.isdir(_home_root):
+        for _d in os.listdir(_home_root):
+            _cand = os.path.join(_home_root, _d)
+            if os.path.isdir(_cand) and os.path.isfile(
+                    os.path.join(_cand, "脚本中心", "内容创作", "ups_aggregator.py")):
+                return _cand
     return None
 
 
 _MC_ROOT = _detect_mc()
+# 解析自检（根治·防「根解析错却静默全 missing」）：解析出的根必须确实含有本件自身，
+# 否则判解析失败→回退 HOME 候选，避免 UPS 注入链整体哑火却无人察觉（沉默不可见）。
+if _MC_ROOT and not os.path.isfile(
+        os.path.join(_MC_ROOT, "脚本中心", "内容创作", "ups_aggregator.py")):
+    sys.stderr.write(
+        "[ups_aggregator][WARN] _MC_ROOT 自检未通过，回退 HOME 候选：%s\n" % _MC_ROOT)
+    # 回退也须**抗脱敏**：⛔ 不写死 个人AI档案（脱敏打成的 [记忆共享中心] 是坏路径）·
+    #    改结构判定 HOME 下含 脚本中心/内容创作/ups_aggregator.py 的目录 = MC 根。
+    _hr = os.path.expanduser("~")
+    _fb = None
+    if os.path.isdir(_hr):
+        for _d in os.listdir(_hr):
+            _c = os.path.join(_hr, _d)
+            if os.path.isdir(_c) and os.path.isfile(
+                    os.path.join(_c, "脚本中心", "内容创作", "ups_aggregator.py")):
+                _fb = _c
+                break
+    if _fb and os.path.isdir(os.path.join(_fb, "脚本中心")):
+        _MC_ROOT = _fb
 if _MC_ROOT is None:
     sys.stderr.write(
         "[ups_aggregator][WARN] 未定位记忆共享中心根 ⇒ provider 路径无法展开，"

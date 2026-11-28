@@ -57,7 +57,7 @@ _ROLE_TYPES = ("assistant", "user", "system")
 # 正解：⛔不改成 fail-closed（会阻断对话），而是**行为继续 fail-open，事实留痕**。
 #       本模块是所有读 transcript 守卫的必经之路 → 此处埋点，一处实现、全族可观测。
 DEFAULT_EVENT_LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                 "logs", "runtime", "transcript_parse_events.jsonl")  # 自推导·两环境同构（作者侧=开发工具/logs·用户侧=脚本中心/logs·2026-09-30 by ZCode）
+                                 "logs", "runtime", "transcript_parse_events.jsonl")  # 自推导·两环境同构（2026-11-03 路径同源回扫后作者侧=用户侧=脚本中心/logs·代码本就走 __file__ 自推导无需改·2026-09-30 by ZCode）
 EVENT_LOG = os.environ.get("TRANSCRIPT_EVENT_LOG", DEFAULT_EVENT_LOG)
 
 

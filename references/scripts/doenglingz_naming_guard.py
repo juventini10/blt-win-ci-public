@@ -23,7 +23,7 @@ r"""命名红线机械校验器——把规格书「全系统机械校验为证�
   python3 doenglingz_naming_guard.py --selfcheck  # 夹具自证：证明它真会报警
 退出码: 0 = 全绿；1 = 有红；2 = 校验器自身失效（⛔不得当通过读）
 
-变更注记（2026-11-01·WorkBuddy·你批 R-20261101-001 抗体①）：NORM_SOURCES 加 ~/.workbuddy/USER.md
+变更注记（2026-11-01·WorkBuddy·你批 R-20261101-001 抗体①）：NORM_SOURCES 加 ~/.workbuddy/user-85eac45f-30b5-450c-b931-5853dc89877c-personal/USER.md
   ——WB 端 USER.md L15 曾残留 tongling_guard.sh 61 天（红线 09-01 立·guard 建成但未挂本端·
   残留靠他端审计撞出），本端规范文件纳入扫描面＝C1-C5 对端 config 生效；端上副本该路径
   不存在时 targets() 按 exists 过滤＝端中立安全。
@@ -89,7 +89,7 @@ NORM_SOURCES = [
     os.path.join(BASE, "记忆蓝图/04_系统文件设计/数字分身设计哲学/03-进度看板.md"),
     os.path.join(TWIN, "K2切片蒸馏/各端切换分发话术.md"),
     os.path.join(BASE, "技能配置/布洛陀-童灵守护/SKILL.md"),
-    os.path.expanduser("~/.workbuddy/USER.md"),  # 2026-11-01 R-20261101-001 抗体①：端 config 规范面入扫（端上不存在时按 exists 过滤）
+    os.path.expanduser("~/.workbuddy/user-85eac45f-30b5-450c-b931-5853dc89877c-personal/USER.md"),  # 2026-11-01 R-20261101-001 抗体①：端 config 规范面入扫（端上不存在时按 exists 过滤）
 ]
 MANIFEST = os.path.join(SLICES, "manifest.json")
 

@@ -70,11 +70,11 @@ import sys
 import os
 import json
 import re
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 # v1.12（issue#8 版本单源·真源声明）：本守卫当前版本的唯一真源——横幅/输出一律引用本常量，
 # ⛔手写数字（版本号只住一处；文件头 version 注释行=沿革账，当前值以本常量为准）。
-__version__ = "1.17"  # v1.17(2026-11-01·ZCode·**D1/D2 呈现判据补盲区**·皮叔质证「第一层跟第二层也都没有」)：守卫侧零新机制——注入器 v1.40 起 D1/D2 块也落台账 ritual_block，本件 _verbatim_check 调用点本就无条件（块空即静默），等值判定自动覆盖三档（D1 两行/D2 四行改一字即红·全会话 0 照抄实病从此可机械抓获）。自测扩 D1/D2 等值组五例（D1 逐字绿/改字红/无块红·D2 逐字绿/删件红·喂注入器实产物同构）。上版 v1.16(2026-10-30·Qoder CN·**照抄等值判据**·皮叔质证「知道准确格式为什么还一意孤行」)：新增 `_verbatim_check`＋`_latest_ritual_block`——读注入器台账 ritual_block，与回复首段逐行比对（容忍空行数差异·不忍字），改一个字/自行压行/自行精简即红，kind="verbatim"；V1-V4＋MUT6 证伪（V3 改一字必红·V4 删件必红）。⛔此判据不重复六件在不在（那是 `_first_seg_check`），它只回答"是不是照抄"。顺带修自测分母：FS/parity/VB/MUT5/MUT6 五组此前只加 bad 不加 total，"分母实算"名不副实（22/22 实际跑了 36 例），现 36/36。上版 v1.15(2026-10-30·Qoder CN·SSOT 同构断言补分隔符面·你第三次质证「还是没有独立分行」)：注入器 v1.35 把仪式块件间分隔符收进 `RITUAL_SEP="\n\n"`，本件自测的 parity 用例改用 `_inj.RITUAL_SEP` 拼接——否则同构断言只测"每行都有"、测不到"分行成不成"（⛔测一种排版、生产另一种）。判据本体（六件缺件即红）不变：分行属载体面，由注入器构造权保证，守卫不重复判（避免把 Markdown 语义塞进 Stop 钩子）。上版 v1.14(2026-10-30·首段判据归真：格B 由「火力全开/条在位 出现即红」反转为「SSOT 六件缺任一即红」）：格B 由「火力全开/条在位 出现即红」反转为「SSOT 六件缺任一即红」——v1.13 的外溢判据是对 06 §2.2.6「机械件⛔不复述」的过度解释（机械件=契约条款正文，不含在位计数自证行与已加载切片露馅行），它与注入器 v1.33 的三行简版互相咬合，把同一处误读同时固化在生产侧与反查侧。新增 **SSOT 同构断言**（自测 import 注入器 `d3_ritual_lines` 实产物喂本判据·必绿，注入器不可达=❌不静默放行）：今后任一侧单方面改形态，此处当场红。窗口改在纯函数内截（HEAD_SEG 700＋HEAD_AFTER 400），模板头判据从"全窗存在"改为"末件之后 400 字内"（宽窗不放松紧随语义·T30 负例锁定）。MUT5 沿用。
+__version__ = "1.18"  # v1.18(2026-11-12·Qoder Desktop·**窗口上界与时区同根**·8小时假红实锤根治)：_tsnorm 原为字面归一（剥 T/Z/偏移），而 as_of 腿来自 transcript `timestamp`＝UTC、注入器两条写腿（UPS/事件）＝datetime.now() 本地钟 ⇒ 两者字典序比较差一整条时区带。本机会话 8f32b730 台账 23:05:12/23:32:41 两条 expected_tier=D1 即由此而来（真 inject 腿当日 23:06:11 起恒 D3，当日无任何 23 点附近的 D1 行）——同轮点亮「声明＝D3 与注入器档位＝D1 不符」＋「非 D3 回合出现 TSL 树」两道假红，被审方被冤枉成"自行产树"。修=带显式时区的串一律 astimezone() 折回本地钟（⛔硬编 +08:00，UTC 机上会造新假红），无时区串原样返回＝对台账行幂等。自测 W 组三例（W1 复现案/W2 证明窗口真在切·⛔恒取末行糊过/W3 幂等）＋MUT7（折钟腿置哑必翻红）锁死。上版 v1.17(2026-11-01·ZCode·**D1/D2 呈现判据补盲区**·皮叔质证「第一层跟第二层也都没有」)：守卫侧零新机制——注入器 v1.40 起 D1/D2 块也落台账 ritual_block，本件 _verbatim_check 调用点本就无条件（块空即静默），等值判定自动覆盖三档（D1 两行/D2 四行改一字即红·全会话 0 照抄实病从此可机械抓获）。自测扩 D1/D2 等值组五例（D1 逐字绿/改字红/无块红·D2 逐字绿/删件红·喂注入器实产物同构）。上版 v1.16(2026-10-30·Qoder CN·**照抄等值判据**·皮叔质证「知道准确格式为什么还一意孤行」)：新增 `_verbatim_check`＋`_latest_ritual_block`——读注入器台账 ritual_block，与回复首段逐行比对（容忍空行数差异·不忍字），改一个字/自行压行/自行精简即红，kind="verbatim"；V1-V4＋MUT6 证伪（V3 改一字必红·V4 删件必红）。⛔此判据不重复六件在不在（那是 `_first_seg_check`），它只回答"是不是照抄"。顺带修自测分母：FS/parity/VB/MUT5/MUT6 五组此前只加 bad 不加 total，"分母实算"名不副实（22/22 实际跑了 36 例），现 36/36。上版 v1.15(2026-10-30·Qoder CN·SSOT 同构断言补分隔符面·你第三次质证「还是没有独立分行」)：注入器 v1.35 把仪式块件间分隔符收进 `RITUAL_SEP="\n\n"`，本件自测的 parity 用例改用 `_inj.RITUAL_SEP` 拼接——否则同构断言只测"每行都有"、测不到"分行成不成"（⛔测一种排版、生产另一种）。判据本体（六件缺件即红）不变：分行属载体面，由注入器构造权保证，守卫不重复判（避免把 Markdown 语义塞进 Stop 钩子）。上版 v1.14(2026-10-30·首段判据归真：格B 由「火力全开/条在位 出现即红」反转为「SSOT 六件缺任一即红」）：格B 由「火力全开/条在位 出现即红」反转为「SSOT 六件缺任一即红」——v1.13 的外溢判据是对 06 §2.2.6「机械件⛔不复述」的过度解释（机械件=契约条款正文，不含在位计数自证行与已加载切片露馅行），它与注入器 v1.33 的三行简版互相咬合，把同一处误读同时固化在生产侧与反查侧。新增 **SSOT 同构断言**（自测 import 注入器 `d3_ritual_lines` 实产物喂本判据·必绿，注入器不可达=❌不静默放行）：今后任一侧单方面改形态，此处当场红。窗口改在纯函数内截（HEAD_SEG 700＋HEAD_AFTER 400），模板头判据从"全窗存在"改为"末件之后 400 字内"（宽窗不放松紧随语义·T30 负例锁定）。MUT5 沿用。
 
 # v1.9：transcript_reader 装载（同 doenglingz_guard._fallback_transcript_text 惯例·端中立件）
 _TR_LIB = None
@@ -97,7 +97,13 @@ def _load_tr():
 
 STATE = os.path.join(os.environ.get("DOENGLINGZ_CONFIG_DIR") or os.environ.get("WORKBUDDY_CONFIG_DIR") or os.path.expanduser("~/.workbuddy"),
                      "doenglingz_level_declare_state.json")
-DECL = re.compile(r"童灵·D[123]")
+# v1.12（2026-11-10 WB·声明锚定行首根治·批4-W2③）：原裸「童灵·D[123]」把正文**引用/转述**
+#   的档位字样也当声明（本端 2026-11-09~10 实证：元讨论回合引用注入块标签＋「档位：D1（注入器
+#   自报 D2…）」句式→多档/错配假告警 4+ 次）。修=声明只认**行首形态**：行首【童灵·Dx／「童灵·Dx／
+#   档位[:：] Dx／行首裸 童灵·Dx——正文中段引用不计数。夹具 T3 改行首两档·新增 T12（行中引用
+#   不触发）。残余边界（诚实标注）：整行以引用开头的转述仍会计数（罕见·白名单化待真例再收）。
+_TIER_LINE = r"(?m)^[ \t]*(?:[【「]|档位[：:])?(?:童灵·)?D([123])"
+DECL = re.compile(_TIER_LINE.replace("([123])", "[123]"))
 HEAD = 300          # 声明须落在回复首段（前 300 字符内）
 MENTION = "童灵"
 # TSL 档位对账（v1.2·2026-09-20）——08 §七 默认档位=展开版(树状·跨端固定视觉)；
@@ -117,7 +123,7 @@ TSL_MENTION = re.compile(r"TSL")
 # 本守卫全程绿灯——这正是你连问三轮的病灶（判据只覆盖了一半）。
 # 期望值真源=注入器台账 `d_tier` 字段（injector v1.8 起由脚本算出的唯一档位）。
 INJECT_STATE_NAME = "doenglingz_inject_state.json"
-TIER_DECL = re.compile(r"童灵·D([123])")
+TIER_DECL = re.compile(_TIER_LINE)
 # ── 域判定错位对账（v1.8·2026-10-07·triwich L2 seal c81b799072b0c360）──
 # 三源：机器词面=W3台账layers / AI宣告=首段「任务域判定：LN」/ 补载痕=显形「已补载：LN」或transcript读slices/LN。
 DECL_LAYER = re.compile(r"任务域判定[：:]\s*(L[2-5])")
@@ -303,12 +309,42 @@ def _norm_sid(s):
 
 
 def _tsnorm(v):
-    """时间串归一为 "YYYY-MM-DD HH:MM:SS" 可字典序比较；解不了给空串＝不参与窗口。"""
+    """时间串归一为**台账同根（本地钟）**的 "YYYY-MM-DD HH:MM:SS" 可字典序比较；解不了给空串＝不参与窗口。
+
+    v1.18（2026-11-12 Qoder Desktop·时钟不同根假红实锤·会话 8f32b730 台账 23:05/23:32 两条）：
+    窗口上界 as_of 来自 transcript 的 `timestamp`＝**UTC**（尾缀 Z），而注入器两条写腿
+    （UPS 行 doenglingz_inject_prompt、事件腿 doenglingz_skill_onduty_tier_promote）都用
+    `datetime.now()` 落**本地钟**。v1.17 及以前只做字面归一（把 Z 与 +HH:MM 直接剥掉），
+    等于拿"早 8 小时的钟"当本回合上界——23:32 的回合被切到 15:32 那一组行，读到 8 小时前的
+    旧档位 D1，于是「声明＝D3 与注入器档位＝D1 不符」＋「非 D3 回合出现 TSL 树」两道假红同轮齐亮。
+    修：带显式时区的串一律折回本地钟再比较（astimezone() 无参＝宿主本地 tz，⛔硬编 +08:00
+    会在 UTC 机器上造新假红）；无时区串按本地钟原样返回（对台账行幂等）。自测 W 组＋MUT7 锁。"""
     s = str(v or "").strip()
     if not s:
         return ""
-    s = s.replace("T", " ").replace("Z", "").split(".")[0].split("+")[0]
-    return s[:19] if len(s) >= 19 else ""
+    t = s.replace("T", " ")
+    off = ""
+    for i in range(10, len(t)):          # 前 10 位是 "YYYY-MM-DD"，其间的 '-' 不是时区
+        if t[i] in "+-Zz":
+            off, t = t[i:], t[:i]
+            break
+    t = t.split(".")[0].strip()
+    if len(t) < 19:
+        return ""
+    t = t[:19]
+    if not off:
+        return t                          # 无时区标记＝本就按本地钟落的（台账行形态）·幂等返回
+    try:
+        _d = datetime.strptime(t, "%Y-%m-%d %H:%M:%S")
+        if off in ("Z", "z"):
+            _d = _d.replace(tzinfo=timezone.utc)
+        else:
+            _h, _, _m = off[1:].partition(":")
+            _delta = timedelta(hours=int(_h), minutes=int(_m or 0))
+            _d = _d.replace(tzinfo=timezone(-_delta if off[0] == "-" else _delta))
+        return _d.astimezone().strftime("%Y-%m-%d %H:%M:%S")
+    except Exception:
+        return t                          # 时区串读不懂→退回字面归一，⛔不因此判不出（保守不造红）
 
 
 def _round_ts(obj):
@@ -674,7 +710,9 @@ def _self_test():
     CASES = [
         ("T1 台账D1·回复D1 → 静默", "【童灵·D1 常驻模式（非全量，仅人格基底）】正文", "S1", False),
         ("T2 台账D1·回复D2 → 必报", "【童灵·D2 域模式（命中域切片：L2 · 非上岗）】正文", "S1", True),
-        ("T3 同回合两档 → 必报", "童灵·D1 常驻模式 / 童灵·D2 域模式 正文", "S2", True),
+        ("T3 同回合两档（行首形态） → 必报", "童灵·D1 常驻模式\n童灵·D2 域模式 正文", "S2", True),
+        ("T12 行中引用档位字样 → 不计数（v1.12·声明锚定行首）",
+         "【童灵·D1 常驻模式（非全量，仅人格基底）】正文里引用上一回合标签【童灵·D2 域模式】作对比讨论", "S1", False),
         ("T4 老台账无 d_tier → 不误报", "【童灵·D2 域模式】正文", "S3", False),
         ("T5 无会话号 → 不判", "【童灵·D2 域模式】正文", "", False),
         # TSL 降级判据的档位门控（v1.4）：夹具里把 08 OUTPUT_LEVEL 视为展开版（真实值），
@@ -939,8 +977,51 @@ def _self_test():
     bad += 0 if t22 else 1
     total = total + 1
     globals()["LEVEL_SRC"] = globals().pop("_LEVEL_SRC_REAL", _lvl_real)
+    # ── v1.18 W 组：窗口上界与时区同根断言（2026-11-12 Qoder Desktop·假红案复现）──
+    # 病根：transcript `timestamp` 是 UTC（尾缀 Z），注入器两条写腿用 datetime.now() 落本地钟。
+    #   v1.17 及以前的 _tsnorm 只字面剥 Z ⇒ 上界比台账早一整条时区带（本机 8 小时）⇒
+    #   23:32 的回合被切到 15:32 那一组行 ⇒ 读到 8 小时前的旧档位 ⇒ 档位不符＋非D3产树双假红。
+    # 夹具用宿主本地钟反推 UTC 串 ⇒ 任何时区的机器语义一致，⛔硬编 +08:00（UTC 机上会造新假红）。
+    _w_sid = "WV"
+    _w_inj = os.path.join(tmp, "inject_w.jsonl")
+    with open(_w_inj, "w", encoding="utf-8") as _fw:
+        for _hm, _t in [((14, 12), "D1"), ((23, 6), "D3")]:
+            _fw.write(json.dumps({"session_id": _w_sid, "ts": datetime(
+                2026, 11, 11, _hm[0], _hm[1], 0).isoformat(timespec="seconds"),
+                "d_tier": _t}, ensure_ascii=False) + chr(10))
+
+    def _utc_of(h, m):
+        """本地 2026-11-11 hh:mm 折算成 transcript 那种 UTC(Z) 串。"""
+        return (datetime(2026, 11, 11, h, m, 0).astimezone(timezone.utc)
+                .strftime("%Y-%m-%dT%H:%M:%S.000Z"))
+
+    W_CASES = [
+        ("W1 UTC上界(本地23:32回合) → 期望D3（假红案复现）", _utc_of(23, 32), "D3"),
+        ("W2 UTC上界(本地14:20回合) → 期望D1（窗口真在切·⛔恒取末行）", _utc_of(14, 20), "D1"),
+        ("W3 无时区上界(与台账同根) → 期望D3（幂等不牵连旧行为）", "2026-11-11T23:32:41", "D3"),
+    ]
+    for _name, _as_w, _want in W_CASES:
+        _got = orig(_w_sid, inject_path=_w_inj, as_of=_as_w)
+        _ok = (_got == _want)
+        bad += 0 if _ok else 1
+        print("  %s %-52s 期望=%-3s 实得=%s" % ("✅" if _ok else "❌", _name, _want, _got))
+    # MUT7（守卫规范 §3.9 可证伪）：把 _tsnorm 退回 v1.17 字面归一 → W1 必须翻回 D1（红）。
+    #   若仍 D3＝W1 恒绿（没吃折钟这条腿），本用例作废。
+    def _v117_literal(v):
+        s = str(v or "").strip().replace("T", " ").replace("Z", "").split(".")[0].split("+")[0]
+        return s[:19] if len(s) >= 19 else ""
+
+    _orig_tsn = globals()["_tsnorm"]
+    globals()["_tsnorm"] = _v117_literal
+    _w1_mut = orig(_w_sid, inject_path=_w_inj, as_of=_utc_of(23, 32))
+    globals()["_tsnorm"] = _orig_tsn
+    mut7_ok = (_w1_mut == "D1")
+    bad += 0 if mut7_ok else 1
+    print("  %s MUT7:折钟腿置哑(退回v1.17字面归一) → W1 转红（实得=%s·期望 D1）"
+          % ("MUT:OK" if mut7_ok else "MUT:FAIL", _w1_mut))
+    total = total + len(W_CASES) + 1
     print("合计 %d/%d 过（含 v1.9 新用例 %d 条·分母实算）" % (total - bad, total, len(EXTRA)))
-    return 0 if (bad == 0 and mut_ok and mut2_ok and mut3_ok) else 1
+    return 0 if (bad == 0 and mut_ok and mut2_ok and mut3_ok and mut7_ok) else 1
 
 
 if __name__ == "__main__":

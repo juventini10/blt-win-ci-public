@@ -18,7 +18,7 @@ import re
 import sys
 
 SPEC_DEFAULT = os.path.expanduser("[记忆共享中心]/数字分身/童灵·人格规格书.md")
-SOUL_DEFAULT = os.path.expanduser("~/.workbuddy/SOUL.md")
+SOUL_DEFAULT = os.path.expanduser("~/.workbuddy/user-85eac45f-30b5-450c-b931-5853dc89877c-personal/SOUL.md")
 
 
 def layer_sections(text):
