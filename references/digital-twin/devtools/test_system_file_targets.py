@@ -118,6 +118,15 @@ def t4_two_yaml_paths():
         _t("两路 system_file_paths 一致",
            a.get("system_file_paths") == b.get("system_file_paths"))
         _t("两路 config_root 一致", a.get("config_root") == b.get("config_root"))
+    for pid in ("antigravity", "minimaxcode"):
+        cap = ins._mini_yaml(open(os.path.join(_PKG, "adapters", pid, "capability.yaml"), encoding="utf-8").read())
+        rows = cap.get("extra_hooks") or []
+        _t("%s extra_hooks 全为五元组" % pid,
+           bool(rows) and all(isinstance(r, list) and len(r) == 5 for r in rows),
+           repr([len(r) for r in rows]))
+        _t("%s 嵌套 deps 保持列表" % pid,
+           all(isinstance(r[4], list) for r in rows),
+           repr(rows[0][4] if rows else None))
 
 
 def t5_falsification():

@@ -107,7 +107,7 @@ hooks_validator: "install_scripts.py --verify --platform antigravity"
 post_install_message: |
   ✅ Antigravity 安装完成。
   · 端件落位：~/.gemini/GEMINI.md（全局无 frontmatter 总纲）+ ~/.gemini/config/rules/ 六件套（含 trigger: always_on 与 model_decision 分流）+ doenglingz-core.md（切片就位时组装）。
-  · 钩子与技能：~/.gemini/config/hooks.json（4 组统一适配器入口）与 ~/.gemini/config/skills.json（原生多路径直挂 + 10 项核心记忆 Skill 白名单）均由本端 setup 单点原子写入。
+  · 钩子与技能：~/.gemini/config/hooks.json（4 组统一适配器入口）、~/.gemini/doenglingz/runtime_paths.json（路径声明）与 ~/.gemini/config/skills.json（原生多路径直挂 + 11 项核心记忆 Skill 白名单）均由本端 setup 单点原子写入。
   · ⚠️ 严禁把 rules/*.md 改成 alwaysApply: true（Antigravity 会静默丢弃），必须保持 trigger: always_on / model_decision。
   · ⚠️ 若钩子或规则未即时生效：新建 Antigravity 会话即可加载最新快照。
   · 校验命令：python3 install_scripts.py --verify --platform antigravity "<记忆共享中心>"

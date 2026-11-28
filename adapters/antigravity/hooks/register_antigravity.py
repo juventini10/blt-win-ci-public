@@ -59,36 +59,68 @@ def _atomic_write_json(path: str, payload: dict) -> None:
 
 
 def _ensure_runtime_paths(cfg_root: str, mc: str) -> None:
-    """直跑 setup 时补最小运行期声明；主安装器已写入的完整声明不覆盖。"""
+    """直跑 setup 时补运行期声明；已有完整声明保留并按需自愈 twin_slices / 缺失目录键。"""
     path = os.path.join(cfg_root, "doenglingz", "runtime_paths.json")
+    dir_specs = (
+        ("devtools", ("脚本中心",)),
+        ("script_center", ("脚本中心",)),
+        ("worklog", ("工作日志",)),
+        ("twin", ("数字分身",)),
+        ("blueprint", ("记忆蓝图",)),
+        ("skills", ("技能配置",)),
+        ("kb_engine", ("脚本中心", "知识联邦引擎")),
+        ("knowledge", ("知识库",)),
+        ("k2_slices", ("数字分身", "K2切片蒸馏")),
+        ("twin_slices", ("数字分身", "K2切片蒸馏", "slices")),
+        ("memory_amber", ("记忆琥珀",)),
+    )
     if os.path.isfile(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                existing = json.load(f)
+        except Exception:
+            return
+        if not isinstance(existing, dict) or existing.get("archive_root") != mc:
+            return
+        updated = False
+        slices_dir = os.path.join(mc, "数字分身", "K2切片蒸馏", "slices")
+        cur_ts = existing.get("twin_slices")
+        if os.path.isdir(slices_dir) and (
+            not cur_ts or os.path.basename(os.path.normpath(str(cur_ts))) != "slices"
+        ):
+            existing["twin_slices"] = slices_dir
+            updated = True
+        for key in ("script_center", "memory_amber"):
+            rel = "脚本中心" if key == "script_center" else "记忆琥珀"
+            cand = os.path.join(mc, rel)
+            if not existing.get(key) and os.path.isdir(cand):
+                existing[key] = cand
+                updated = True
+        if updated:
+            _atomic_write_json(path, existing)
+            print("  runtime_paths.json：已自愈补全字段 → %s" % path)
         return
+
     data = {"archive_root": mc}
-    for key, rel in (
-        ("devtools", "脚本中心"),
-        ("worklog", "工作日志"),
-        ("twin", "数字分身"),
-        ("blueprint", "记忆蓝图"),
-        ("skills", "技能配置"),
-        ("kb_engine", os.path.join("脚本中心", "知识联邦引擎")),
-        ("knowledge", "知识库"),
-        ("k2_slices", os.path.join("数字分身", "K2切片蒸馏")),
-        ("twin_slices", os.path.join("数字分身", "K2切片蒸馏")),
-        ("custom_route", os.path.join("自定义层", "路由家族")),
-    ):
-        candidate = os.path.join(mc, rel)
+    for key, rel_parts in dir_specs:
+        candidate = os.path.join(mc, *rel_parts)
         if os.path.isdir(candidate):
             data[key] = candidate
-    for key, rel in (
-        ("kb_root", "知识库"),
-        ("diary_root", os.path.join("日记", "1-每日计划", "01-日记")),
-        ("twin_spec", os.path.join("数字分身", "童灵·人格规格书.md")),
+    for cr_parts in (("自定义层", "待完成工作", "路由家族"), ("自定义层", "路由家族")):
+        candidate = os.path.join(mc, *cr_parts)
+        if os.path.isdir(candidate):
+            data["custom_route"] = candidate
+            break
+    for key, rel_parts in (
+        ("kb_root", ("知识库",)),
+        ("diary_root", ("日记", "1-每日计划", "01-日记")),
+        ("twin_spec", ("数字分身", "童灵·人格规格书.md")),
     ):
-        candidate = os.path.join(mc, rel)
+        candidate = os.path.join(mc, *rel_parts)
         if os.path.exists(candidate):
             data[key] = candidate
     _atomic_write_json(path, data)
-    print("  runtime_paths.json：已补最小声明 → %s" % path)
+    print("  runtime_paths.json：已生成声明 → %s" % path)
 
 
 def _desired_hooks(py_cmd: str, adapter_path: str) -> dict:
@@ -185,7 +217,7 @@ def main() -> int:
     skills_data = _load_json_safe(skills_json, skills_json)
 
     if mode == "plan":
-        print("  [runtime_paths.json] 缺失时将补最小 archive_root 声明（已有声明不覆盖）")
+        print("  [runtime_paths.json] 缺失时将生成完整路径声明（已有声明保留并自愈 twin_slices）")
         for k, v in desired.items():
             ev = next(iter(v.keys()))
             state = "（已存在·保留/刷新）" if k in hooks_data else "（将新增）"
@@ -201,6 +233,9 @@ def main() -> int:
                 runtime_data = json.load(f)
             if runtime_data.get("archive_root") != mc:
                 miss.append("runtime_paths.json archive_root 与 MC 不一致")
+            ts = runtime_data.get("twin_slices")
+            if ts and os.path.basename(os.path.normpath(str(ts))) != "slices":
+                miss.append("runtime_paths.json twin_slices 应指向 slices 子目录")
         except Exception:
             miss.append("runtime_paths.json 缺失或不可读")
         raw_hooks = json.dumps(hooks_data, ensure_ascii=False)

@@ -13,8 +13,8 @@ Google Antigravity 端（App 2.0 / IDE / CLI 共享 `~/.gemini/` 体系）适配
 | 3 | `setup.sh` / `setup.ps1` | `~/.gemini/config/rules/` 6 件规则渲染落盘（`core-identity` / `core-soul` / `core-user` / `core-memory` / `cross-end-guard` / `context-snapshot`，统一 `trigger:` 语法） |
 | 4 | `setup.sh` / `setup.ps1` | K2 恒驻核组装：`templates/doenglingz-core-header.md` + `[记忆共享中心]/数字分身/K2切片蒸馏/slices/{core_slice,L6_反向约束}.md` → `config/rules/doenglingz-core.md`（切片缺=⏳显形，⛔不落空壳） |
 | 5 | `setup.sh` / `setup.ps1` | 部署端专属适配器 `antigravity_hook_adapter.py`、`antigravity_title_namer.py` 与 `crossend_guard.py` 至 `~/.gemini/config/hooks/`（及 `<MC>/脚本中心/adapters/` 副本） |
-| 6 | `register_antigravity.py` | 单点原子合并写入 `~/.gemini/config/hooks.json`（4 事件统一适配器入口）与 `~/.gemini/config/skills.json`（原生直挂 `[记忆共享中心]/技能配置` + 核心白名单），不覆盖用户既有键 |
-| 7 | `setup.sh` / `setup.ps1` | 读回自验证：`GEMINI.md` + `rules/*.md`（YAML `trigger:` 与字节体积检查）+ `hooks.json` 4 组读回 + `skills.json` JSON 校验 |
+| 6 | `register_antigravity.py` | 补齐/自愈 `~/.gemini/doenglingz/runtime_paths.json` 并单点原子合并写入 `~/.gemini/config/hooks.json`（4 事件统一适配器入口）与 `~/.gemini/config/skills.json`（原生直挂 `[记忆共享中心]/技能配置` + 核心白名单），不覆盖用户既有键 |
+| 7 | `setup.sh` / `setup.ps1` | 读回自验证：`GEMINI.md` + `rules/*.md`（YAML `trigger:` 与字节体积检查）+ `runtime_paths.json` + `hooks.json` 4 组读回 + `skills.json` JSON 校验 |
 
 ### 命令用法
 

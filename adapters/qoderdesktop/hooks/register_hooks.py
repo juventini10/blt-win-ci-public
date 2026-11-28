@@ -23,6 +23,14 @@
   apply = 备份 → 合并写 → 原子替换（只增不删，⛔不动 hooks 之外的任何键）
   check = 只读回验（声明面=期望集），stdout 一行摘要，缺失则 exit 1
 """
+try:
+    import sys as _v9sys
+    _v9sys.stdout.reconfigure(encoding="utf-8")
+    _v9sys.stderr.reconfigure(encoding="utf-8")
+    _v9sys.stdin.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
 import glob
 import json
 import os

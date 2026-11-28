@@ -24,27 +24,32 @@ function Write-Ok([string]$msg)   { Write-Host "  [OK] $msg" -ForegroundColor Gr
 function Write-Keep([string]$msg) { Write-Host "  [keep] $msg" -ForegroundColor Yellow }
 function Write-Err([string]$msg)  { Write-Host "  [X] $msg" -ForegroundColor Red }
 
-# 解析真实 Python 绝对路径：Windows 跳过 Store 应用执行别名；pwsh 非 Windows 沙箱也可跑。
+# 解析真实 Python 绝对路径：Windows 严禁 Get-Command（真机返畸形前缀且受 Store 别名劫持），只走 where.exe + 跳过 WindowsApps；非 Windows 沙箱保留 Get-Command。
 function Find-Python {
   $candidates = New-Object System.Collections.Generic.List[string]
   if ($env:PYTHON) { $candidates.Add($env:PYTHON) }
   foreach ($cand in @("python", "python3", "py")) {
-    try {
-      foreach ($cmd in @(Get-Command $cand -CommandType Application -All -ErrorAction SilentlyContinue)) {
-        if ($cmd.Source) { $candidates.Add($cmd.Source) }
-      }
-    } catch {}
     if ($env:OS -eq "Windows_NT") {
       try {
         foreach ($ln in @(& where.exe $cand 2>$null)) {
-          foreach ($m in [regex]::Matches($ln, '[A-Za-z]:\\.*?python\.exe')) { $candidates.Add($m.Value) }
+          foreach ($m in [regex]::Matches($ln, '[A-Za-z]:\\.*?python\.exe')) {
+            $p = $m.Value
+            if ($p -match 'WindowsApps\\python') { continue }
+            $candidates.Add($p)
+          }
+        }
+      } catch {}
+    } else {
+      try {
+        foreach ($cmd in @(Get-Command $cand -CommandType Application -All -ErrorAction SilentlyContinue)) {
+          if ($cmd.Source) { $candidates.Add($cmd.Source) }
         }
       } catch {}
     }
   }
   foreach ($p in @($candidates | Select-Object -Unique)) {
     if ($env:OS -eq "Windows_NT") {
-      if ($p -notmatch '(?i)python(?:3)?\.exe$' -or $p -match '(?i)WindowsApps\\python') { continue }
+      if ($p -notmatch '(?i)python(?:3)?\.exe$' -or $p -match 'WindowsApps\\python') { continue }
     }
     if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { continue }
     try {
