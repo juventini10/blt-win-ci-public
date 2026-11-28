@@ -65,6 +65,7 @@ HOMES = [
     os.path.expanduser("~/.qoder-cn/rules/doenglingz-core.md"),
     os.path.expanduser("~/.qoder/rules/doenglingz-core.md"),  # 2026-10-24 Qoder Desktop 端（格式A·deploy_home）
     os.path.expanduser("~/.trae-cn/user_rules/doenglingz-core.md"),  # Trae Work 恒驻核（格式A·deploy_home）·2026-09-01 正名纳入自动同步
+    os.path.expanduser("~/.gemini/config/rules/doenglingz-core.md"),  # 2026-11-26 Antigravity 端（格式A·deploy_home·保留 trigger: always_on）
 ]
 MARKED_HOMES = [
     os.path.expanduser("~/.zcode/AGENTS.md"),
@@ -82,7 +83,7 @@ MARKED_HOMES = [
     os.path.expanduser("~/.workbuddy-ai/USER.md"),
     # 2026-09-12 纳端（WorkBuddy 国内版·本源端补挂）：童灵节在 USER.md，K2 标记对 2026-09-12 补齐
     #   （国际版标记对"复刻自国内版"但国内版本体此前无标记对、不在注册表——跨端提请自查后闭环）
-    os.path.expanduser("~/.workbuddy/USER.md"),
+    os.path.expanduser("~/.workbuddy/user-85eac45f-30b5-450c-b931-5853dc89877c-personal/USER.md"),
     # 2026-10-23 纳端（MiniMax Code 端·本端作者机接入）：童灵节在 AGENTS.md（全局强制层·平台 MUST 包裹·每轮常驻），
     #   K2 标记对（core 开始/结束 + L6 开始/结束）由本端施工写入·格式 B·deploy_marked 自动部署+代写 src_hash。
     #   ⚠️ 端根不硬编码死：MINIMAXCODE_HOME 可覆盖（换 profile 时用）·默认 ~/.minimax（与 activeDataDir 当前一致）。

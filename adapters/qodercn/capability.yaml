@@ -4,6 +4,11 @@ guard_baseline_seed: "py"   # C4-D：装机/升级期按 deploy 全量推导写 
 config_root: "~/.qoder-cn"
 display_name: "Qoder CN"
 emoji: "🔮"
+hooks_register_face: "<CFG>/settings.json"   # verify.sh §1.6 逐件三查的注册面文件（2026-11-13 新 schema 键·见 01规范节点表）
+                            #   ✅ 本端为逐件直挂形态（实测：settings.json hooks 键 = 19 事件 / 61 条命令，
+                            #   无 aggregator 代发 ⇒ 逐件名一对一命中·verify --platform qodercn ⇒ 26/26 delivered OK）。
+                            #   ⛔不由 `settings_json: true` 推断（同键不同形态：WorkBuddy 的 Stop/UPS 由
+                            #   stop_hook_aggregator.py / ups_aggregator.py 代发，直读逐件名 = 新假红源）。
 capabilities:
   rules_inject: true        # rules/*.md alwaysApply=true 常驻注入
   agents_full_inject: true  # AGENTS.md 全文注入（08-27 实测推翻旧"不注入"结论）
@@ -14,6 +19,7 @@ capabilities:
   skill_symlink: true       # skills/ 软链安装
   custom_directive: true    # 执行准则走 rules/ 通道
   install_entry: "setup.sh" # 条文13扩展（2026-10-03）：端 setup 委派覆盖 hooks_event 端——
+  relink_skills: true       # 支持 setup.sh --relink-skills 复链巡检
                             # setup.sh 负责 rules/ 核心四件模板实体落盘 + 记忆数据三软链 + AGENTS.md/MEMORY.md 落盘 + skills 软链 + 自验证；
                             # settings.json 4事件钩子仍由安装器标准分支注册（本端 setup ⛔不碰 settings.json·防双写）
 memory_root: "MEMORY.md"    # ~/.qoder-cn/MEMORY.md（经验积累器·非导航仪）

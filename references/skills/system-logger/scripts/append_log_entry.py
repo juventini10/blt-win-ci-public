@@ -291,13 +291,16 @@ def run_guard_line():
         out = err = ""
         try:
             try:
+                # v3.17.0（批4-W2④·2026-11-10 计时实证）：--check 实测基线=空闲 0.9s/带载 45.4s/
+                #   bash -x 追踪 ~15s（最大单段 JUDGE_AWK 6.5s）——90s 超时在并行会话负载尖峰下
+                #   间歇破线（本端 11-09/10 两次「超时 90s 未返回」实锤）⇒ 提至 240s（≥2 倍观测峰值）。
                 cp = subprocess.run(
-                    ["bash", guard_script, "--check"], capture_output=True, timeout=90
+                    ["bash", guard_script, "--check"], capture_output=True, timeout=240
                 )
                 out = cp.stdout.decode("utf-8", "replace").strip()
                 err = cp.stderr.decode("utf-8", "replace").strip()
             except subprocess.TimeoutExpired:
-                guard_line = "⚠️ changelog_guard --check 超时 90s 未返回（AI 需手动跑 --check 核实）"
+                guard_line = "⚠️ changelog_guard --check 超时 240s 未返回（AI 需手动跑 --check 核实）"
             if not guard_line:
                 import json as _json
                 j = _json.loads(out)
@@ -429,7 +432,13 @@ def main():
     # 童灵思考标记（v3.10.15 新增·v1.2 2026-09-05 更名：反思→思考·你裁定认错偏置）
     if args.reflection:
         # 在第一个 ### 标题后添加 [童灵思考] 前缀
-        body = re.sub(r"(^###\s+)", r"\1[童灵思考] ", body, count=1, flags=re.M)
+        # v2026-11-11（QD 端两次实测「### [童灵思考] [童灵思考] …」双前缀·未升 frontmatter 版本，
+        #   原因：现 frontmatter=3.19.10 与本件已在用的 v3.20.0 特性本就不齐，不再制造第三个数）：
+        #   原实现无条件插入，而 AI 抄既有条目格式时标题常自带前缀 → 同一身份被写两遍。
+        #   蒸馏按前缀扫描（L96）不受影响，但双前缀污染段名唯一性（「名字即货币」）。
+        #   修法＝幂等化：已带前缀不再补，⛔不要求 AI 记得裸写标题。
+        if not re.search(r"^###\s+\[童灵思考\]", body, re.M):
+            body = re.sub(r"(^###\s+)", r"\1[童灵思考] ", body, count=1, flags=re.M)
         # 如果没有 ### 标题，在第一个 ## 标题后添加
         if not re.search(r"^###\s+", body, re.M):
             # ⚠️ 2026-10-02 段名归一（你指正）：兜底标题原写「童灵认知深化」，与 2026-09-05

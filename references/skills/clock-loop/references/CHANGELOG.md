@@ -1,3 +1,61 @@
+### 资产同步（非版本变更）— 2026-11-27（指令编写规范 v4.13 固化对账·主版本不变）
+
+- **驱动**：`check_cured_snapshot.py` 报 `eval-few-shot-examples` 与 `instruction-standard` 两项 v4.12 过期。源 v4.12→v4.13 的正式增量只有 §4.1「资料隔离」行与 §4.1-b 完整机制；§十一 Few-shot 示例逐字未变。
+- **instruction-standard.md v4.12→v4.13（Case B）**：按既有投影将 §4.1 新行与 §4.1-b 全文落入 §8.1；标题层级随 §8.1 下调一级，「你本人」按 references 用户称谓中立化先例机械改为「用户本人」。frontmatter／来源行／固化版本行／固化说明同轮对齐 v4.13。源后续灰度候选 G1 明示不进正文，未纳入固化面。
+- **eval-few-shot-examples.md v4.12→v4.13（Case A）**：源 §十一内容无变，仅同步 frontmatter、version_note、来源行与尾注版本声明。
+- **依赖声明清账**：`SKILL.md` 的 `dependencies.instruction-standard.version` 4.12→4.13；主版本仍为 4.23.1，未改发布包、未提交。
+- **验证**：`check_cured_snapshot.py`＝8 项全绿；`skill_eval.py --check-only`＝`passed=true`、`honest_flags=[]`、100/S（capped 94）；`git diff --check`＝rc 0。
+- **回滚点**：`记忆琥珀/技能升级备份/20261127_1457-clockloop-v4.13/`。
+
+### v4.23.1 — 2026-11-17（依赖 pin 随 triwich 4.12.38 对账·自身版本补抬 patch）
+
+- **驱动**：台账↔封印链对账装上自动消费方（triwich `audit-watch` v1.6.4）后，本 Skill 的固化依赖声明 `triwich: 4.12.28` 落后于真源 `4.12.38`，`references/triwich-integration.md` 与 `skill_eval` 的 declared≠actual 对账随之要求同步。
+- **⚠️ 同轮被自家门禁逮出**：首版只改了依赖行、未抬自身 `version: 4.23.0`，`version_truth` pre-commit 直接 BLOCK（「content changed but frontmatter version still 4.23.0」）——判据正确：依赖 pin 也是内容变更。本条即补抬形态，⛔不是把拦截当误报绕开。
+- **改动面**：`SKILL.md` frontmatter `dependencies.triwich.version` 4.12.28→4.12.38、`version` 4.23.0→4.23.1；`references/triwich-integration.md` 固化 triwich 版本同步至 4.12.38。流程判据一行未动。
+- **来源**＝2026-11-17 Qoder Desktop 童灵 D3 轮（你在「待你（3件）」块批注「符合愿景最优解处理；」→派单卡③结案）。
+
+
+
+- **驱动**：Qoder Desktop 端适配入包轮（2026-11-13）verify.sh §1.6 对本端报「功能面 2/16」——实为假红：注册面按 plat 硬写分支，缺端落到末尾 else 读 `~/.zcode/cli/config.json`（zwork／hermes／minimaxcode／traecn 四次入包都踩过，本端第五现，qodercn 同病）。类级修法是「由 capability.yaml 显式声明注册面」，但**修完只验正例＝造恒绿仪器**（新分支若读谁都读到也显示全 OK），故按《守卫编写规范》§3.9 变异测试族补夹具并接进阶梯，让"下次再硬写分支"不靠谁记得。
+- **⚠️ 同轮自逮（修法本身被推翻一次·记进判据）**：初版修法＝由 `settings_json: true` **推断**注册面是逐件直挂的 `<config_root>/settings.json`。跨端回归（HEAD 导出 vs 现态）实测该推断对 WorkBuddy 不成立——WB 的 settings.json 是 aggregator 形态（4 事件 10 条，Stop/UserPromptSubmit 由聚合器代发），直读把 WB 从 21 OK/13 MISS 翻成 6 OK/28 MISS（17 件新假红）。⇒ 判据改回**端显式声明** `hooks_register_face`，⛔由同键推断端形态；未声明端保持原行为（本轮只给实测干净的 qoderdesktop／qodercn 声明，workbuddy 的 aggregator 判据失明另立工单）。夹具因此从 7 腿加到 9 腿，新增 N5「推断复活必红」把这条错误钉成仪器。
+- **改动面**：`references/pkg-checkup.md` 新增 Step B1.5s（9 腿判据＋熔断器）＋ frontmatter version 4.22.3→4.23.0（新增判据步骤按本仓语义=minor，承 v4.22.0「判据步骤新增=minor」先例）。既有 Step 一行未动，判据面只增不改。
+- **夹具本体**：`开发工具/buluotuo-release-sync/tests/test_verify_regface_branch.py`（作者侧 QA 件，已登记 `author-qa-exclude.json` 的 `shared_center_qa`⇒不随包分发；端用户侧缺件按熔断器口径显形「夹具腿未跑」，⛔不判绿）。代码从 verify.sh 现场抽 §1.6 heredoc 体（内容锚，⛔行号锚／⛔复制实现）；变异针命中≠1 ⇒ exit 2 仪器故障。
+- **实跑证据**：夹具 9/9 rc=0（正例 1／负例 5／变异 2／对照 1）；§1.6 隔离复跑三端=qoderdesktop 16 OK/6 ADV、qodercn 26 OK/6 ADV、workbuddy 21 OK/13 MISS/4 ADV（**与 HEAD 基线逐字同形**⇒本轮未给他端造新假红）；本端 verify 功能面修后 16/16 PASS；隔离沙箱 setup.sh 首跑 rc=0 且 `[待填]` 如实文案真输出、二跑幂等（新增 0／已存在跳过 16／读回 16/16）。
+- 来源＝2026-11-13 Qoder Desktop 端适配入包轮（实践文件 `记忆蓝图/04_系统文件设计/安装包设计哲学/附录A参考实践-Qoder Desktop端适配记录.md` §六坑·§八）。
+
+
+
+### v4.22.3 — 2026-11-04（投影归真：JOB-005 岗位归属行由「L2 备料级」改「L3 最终评估·2026-11-04 转正在岗」·patch）
+
+- **驱动**：09 表 v1.21 定真源方向＝表为岗位唯一真源、Skill 侧 `requires_twin_on_duty` 与授权措辞为其下游投影；SKILL.md L376 仍写 2026-10-13 登记时的「L2 备料级」，而 09 表 v1.11 已于同日定档 L3、v1.23 记 2026-11-04 皮叔令「现在就转」转正——投影滞后于真源＝读 Skill 的端会按 L2 出备料级终判缺失。
+- **改动面**：仅 L376 一行措辞（单行替换，⛔不增不减行＝行号稳定，09 表依据文件②的 L63/L57/L59/L61 指针不受影响）＋ frontmatter version 4.22.2→4.22.3。
+- **判据零改动**：确认二分判据本体（L63）·阶段1 收集条款·task-standards.json 全部一行未动；本条属授权措辞投影同步，非语义升权（升权须你另批并重新灰度）。
+- 来源＝2026-11-04 JOB-005 转正治理批（皮叔令「符合愿景最优解根治处理」）。
+
+### v4.22.2 — 2026-11-03（三份固化固件重固化：消体检唯一红「固化对账失败」·patch）
+
+- **驱动**：固化重策展任务单 `自定义层/待完成工作/固化重策展任务单-clock-loop-20261103.md`。体检 71 项唯一红＝`check_cured_snapshot` exit 1（三份固件版本滞后且内容与源漂移：instruction-standard 9/40、eval-few-shot 0/19、skill-arch-standard 0/40 逐字命中）。
+- **instruction-standard.md v4.11→v4.12**：§七自检清单 19→20 项（源 v4.12 唯一变更＝新增第 20 项「长链/多窗收口开口项终态判词」·成长箱反哺 R-20261028-01，第 19/20 行按源文逐字收录）；第 19 项指针随源 v6.0.0 版式迁移更新（§2.3.1→pages/05#§D7）；固化说明三处版本声明同轮抬 v4.12。
+- **eval-few-shot-examples.md v4.11→v4.12**：由扩写版回正为**源 §十一 逐字切片**（四组示例坏/好对照原样收录），每例后「评估参照点」标注显式声明为固化面装配件⛔非源文；version_note/来源行/尾注三处同轮抬 v4.12（修正原样命中 0/19 的内容漂移，不再 Case A 空跟版）。
+- **skill-arch-standard.md v6.2.5→v6.2.6**：由 v5.49 时代扁平改写投影重裁为**源规范集合订本**——L0 内核 + pages/ 九篇 + CHANGELOG 现行 v6.x 段，装配脚本逐字切片（抽检 25 段 0 失）；⛔不再收录旧内嵌 v5.x CHANGELOG 段；v6.2.6 判据面增量（pages/05 反模式表 +D13 开放世界合同）随合订进入固化面；pages/07 章 H1 保留旧编号「§十一、成长箱反哺补充规则（2026-07-21 批次）」兼容 SKILL.md L373 指针锚（anchor_reach_check 依赖），头部加旧§编号→合订位映射表。
+- **任务单口径注**：任务单写「pages/ 八篇」，实盘 `pages/` 为九篇（01-09）——按九篇全量合订，缺任何一篇＝判据面残缺，不裁剪。
+- **依赖声明两点同轮对齐**：skill-arch-standard 6.2.5→6.2.6、instruction-standard 4.11→4.12（eval-few-shot 不在 dependencies 声明面，仅 check_cured_snapshot 自动扫描域）。
+- **判据零改动**：`skill_eval.py` / `check_cured_snapshot.py` 一行未动；本条为内容级重固化＋版本同轮，patch 级。
+- 来源＝2026-11-03 固化重策展任务单执行轮。
+
+### v4.22.1 — 2026-11-03（依赖声明归真：triwich 4.12.17→4.12.28·patch）
+
+- **驱动**：体检聚合器实测 `test_skill_eval` 长期 1 failed，honest_flags 含「依赖声明漂移×1(triwich)」——声明停在 4.12.17，源已 4.12.28。
+- **改动**：`dependencies` 中 triwich `version` 4.12.17 → 4.12.28（仅声明归真，⛔未改任何判据）。
+- **验证**：`skill_eval.py --check-only` honest_flags 由 2 条降为 1 条（剩「固化对账」＝策展重打包，另立任务单 `自定义层/待完成工作/固化重策展任务单-clock-loop-20261103.md`）。
+- 来源＝2026-11-03 体检红账根治轮。
+
+### v4.22.0 — 2026-11-03（外部反馈根治批：pkg-checkup 新增步骤 B1.5q/r·判据步骤新增=minor）
+
+- **B1.5q 修复副本对账**：近期修复脚本的包面+投影同名实体全须带修复锚（软链/存档包豁免）——issue#9 蒸馏调度器7副本案·朋友版本对照表实锤全系未加固。
+- **B1.5r 公开仓 issues 采集**：阶段1前拉 open issues 并入步骤0专项表单+采集留痕行——issue#9 滞留25h无人显形案。
+- 来源=成长箱反哺日志 2026-11-03 外部反馈根治批 R1/R2（E3.5 同批合并门禁通过）·皮叔令「按符合愿景最优解推进」。
+
 ### v4.21.14 — 2026-11-03（月度蒸馏轮·上下文资产体检首拍修·发布自包含依赖清单路径回正）
 
 - **依赖登记 3 条路径回正**：本 Skill「发布自包含依赖清单」的宿主共享引擎段仍写 `开发工具/知识联邦引擎/`（`矛盾清单.md` / `scripts/kb_concept_lint.py` / `.kb_lint_last_run.json`）——引擎已于 10-17 迁 `脚本中心/知识联邦引擎/`（v4.19.1 已修 references 侧 kb-checkup.md / machine-acceptance.md，本段漏改）⇒ 清单登记的三件在作者机**全为死引用** ⇒ 换机/开源发布时按降级声明处理时会把「存在但指错地方」误判成「作者侧工具·不随包分发」。本批按 v4.19.1 同款口径回正（3 条逐条 ls 核实真身存在）。

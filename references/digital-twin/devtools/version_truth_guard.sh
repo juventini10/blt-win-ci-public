@@ -1,5 +1,11 @@
 #!/bin/bash
-# version_truth_guard.sh v1.4 -- frontmatter version truth gate (pre-commit slot 5)
+# version_truth_guard.sh v1.5 -- frontmatter version truth gate (pre-commit slot 5)
+# v1.5 (2026-10-21): 快照类豁免（V2.2.8 clock-loop 快照死结根治·你令落地）——
+#   固化引用件（frontmatter 带 source_skill / 非URL source + ^version:）的 version 是「源版本指针」
+#   而非「本文件内容地址」：sync_guard + check_cured_snapshot 强制 version≡源，而本守卫 R1 又要求
+#   「内容变→bump version」，两把尺在同一字段互斥（单字段双语义）——bump 即破 version≡源，不 bump 即破本守卫，
+#   级联手工对齐每轮重演。根治=承认固化件 version 唯一语义是源指针，其内容变由 mirror-sync/_deident 字节面守，
+#   本守卫对它免 R1/R2/R3/R4（与 CHANGELOG 台账豁免同理·双记账）。判据与 sync_guard.extract_references_versions 同口径。
 # v1.4 (2026-08-30): R4 severity fixed -- from "any duplicate in the staged blob" to
 #   "duplicate count increased by this commit". Reason: 4 files already carry duplicate
 #   entry versions in HEAD, so the absolute test pinned those files for everyone (a gate
@@ -37,6 +43,13 @@ while IFS= read -r f; do
   b=$(basename "$f")
   case "$b" in CHANGELOG.md) continue ;; esac
   printf '%s' "$b" | grep -qE '^(变更日志\.md|TTL注册表\.md|免疫复发记录\.md)$' && continue
+  # v1.5 快照类豁免：固化件 version=源指针(非内容地址)，交 sync_guard/check_cured 管 version≡源，本守卫不绑
+  #   判据与 sync_guard 纳管集合同口径：staged blob 头15行含 ^version: 且 (source_skill: 或 非URL source:)
+  head15=$(git show ":$f" 2>/dev/null | sed -n '1,15p')
+  if printf '%s' "$head15" | grep -qE '^version:'; then
+    if printf '%s' "$head15" | grep -qE '^source_skill:'; then continue; fi
+    if printf '%s' "$head15" | grep -qE '^source:' && ! printf '%s' "$head15" | grep -qE '^source:[[:space:]]*"?(https?:)?//'; then continue; fi
+  fi
   git cat-file -e "HEAD:$f" 2>/dev/null || continue
   head_ver=$(git show "HEAD:$f" 2>/dev/null | grep -m1 -E '^version:' | norm || true)
   new_ver=$(git show ":$f" 2>/dev/null | grep -m1 -E '^version:' | norm || true)

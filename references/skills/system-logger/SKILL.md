@@ -4,7 +4,7 @@ description: >
   系统日志。多端统一系统日志写入Skill。当用户说"系统日志/任务日志/写日志/记日志/记录任务/记入系统日志/计入系统日志/更新系统日志"时务必使用此Skill。
   每次完成实质性任务后自动触发。支持月度系统蒸馏（"系统月报"）。
   NOT for 纯闲聊、纯问答等不产生实质产出的对话。
-compatibility: workbuddy, qclaw, trae, trae-work, wukong, qoderwork, qoder-desktop, qoder-cn, qwen-work, autoclaw, zcode, catpaw, dsh, workbuddyai
+compatibility: workbuddy, qclaw, trae, trae-work, wukong, qoderwork, qoder-desktop, qoder-cn, qwen-work, autoclaw, zcode, catpaw, dsh, workbuddyai, antigravity
 allowed-tools: [Read, Write, Bash, SearchReplace, Glob]
 dependencies: [scripts/normalize_tool.py, scripts/systemlog_gate_check.py, scripts/reconcile_overview.py, scripts/append_log_entry.py, scripts/render_mode_banner.py, scripts/systemlog_watch.sh, scripts/systemlog_normalize_fix.py, scripts/install_watch.sh]
 author: 皮叔

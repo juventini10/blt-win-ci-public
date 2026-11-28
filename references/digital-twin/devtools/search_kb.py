@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 # TRUTH_OF: 脚本中心/search_kb.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # -*- coding: utf-8 -*-
 """
+search_kb.py v0.3.29（2026-11-04）呈现收紧＋「」包裹：card_line 分隔符 · 去两侧空格＋锚点整段「」包裹（⚙ 工具行同规则·皮叔令「「」加上·更显眼」）；纯渲染层⛔动 title/text/id·缓存与 schema 不涉（仍 10）；test_display_contract 断言同步收紧形态 27/27；回滚点=记忆琥珀/哲学回写-20261104/
+search_kb.py v0.3.28（2026-11-03）run 路径修复：coding 声明移第 2 行（原第 3 行=PEP263 无效位被忽略⇒python3.9 直跑伪报 Non-UTF-8·cookie/split 双夹具实证·零逻辑改动·承接 v0.3.27）
 search_kb.py v0.3.27 — 知识沉淀自动检索（v0.3.27·2026-11-02 缓存根隔离口（任务卡「压测夹具污染生产缓存」·你令按卡面施工）：新增 _doc_cache_path() 使用处求值＋KB_CACHE_DIR 覆盖缓存根，parts 与 .rebuild.lock 随 dirname 派生，一个口把「主缓存+分片+重建锁」三件一起隔离；判据形态直接承 #C0313（⛔模块级 X = os.environ.get(...) 冻结：import 先于 setenv 令隔离口永远无效⇒夹具静默回到生产缓存）；默认态逐字节不变（env 未设即原路径，schema 仍 10、⛔动检索面，weekly_miss_digest 的字符串替换耦合位保留有效）；配套 test_atomicparts_fixture 改在 tempfile 里从空缓存重建（⛔改名生产缓存⛔os.remove 旧底）并撤掉 GUARD-SKIP 回链内自动跑；同批新增 KB_NO_SERVE=1 隔离閘（实测抓出：CLI 快通道走 kb_serve daemon 不触 build_docs，夹具读者空返回假绿，閘后才是真冷路径并发重建；对 daemon 零影响）；夹具 10 项断言含「生产缓存 mtime+size 零触碰」兼作隔离口回归钉；回滚点=记忆琥珀/压测夹具隔离-20261102/）（v0.3.26·2026-11-02 锁定统一呈现（皮叔令「做」）：新增 card_line() 单一渲染器＋_card_id()／_disp() 取卡内真源字段作编号与展示标题（kb_no/concept_id/card_id＋title/topic/concept_name，⛔文件名抠号），类型词退役（#S384：代号统一后标记字段可退役；实测五字母与目录双射）、路径行退出人读层（对人零增量）、得分/命中转 KB_VERBOSE 调试档；读书卡归属段>12字整段不显、缺全局号显 — 不静默；--drill 新增认 #编号（resolve_id_arg，⛔断旧路径用法）；kb_serve 透传新字段、kb_inject_prompt 改共用同一渲染器（两出口同形）；⛔动 title/text——呈现与检索面解耦，召回零影响（id 也⛔入检索面，守 C-261）；schema 9→10；夹具 test_display_contract 16 条先红（API 不存在）后绿；回滚点=记忆琥珀/文章卡出索-20261102/）（v0.3.25·2026-11-02 入库类型契约（皮叔令「符合愿景、符合检索准确率的最优解执行」）：知识池非卡四族全出索（note 99／source-checklist 47／quiz-bank 16／ledger 4），判据首次采纳 守卫/kb_index_guard.sh 既有的「穷举清单/精华摘要=非卡」定义（之前只有 INDEX 侧采纳＝规范与机制脱钩）；新增 _type_gate 三态＋未知型不静默（知识池未知＝入面＋告警，蓝图未知＝排除＋告警，经 _log_degrade corpus_unknown_type 显形）；蓝图分支改走同一契约消除双写；schema 8→9；题库与归并表在 5629 条历史查询里零命中、穷举清单 88 次命中里 55 次落尾部且前列多为对话碎片带出的噪音（逐条判后出索）；夹具转正 scripts/test_pool_type_contract.py 并首次接入 eval_health_guard 自动跑；gate0 同口径零退化；回滚点=记忆琥珀/文章卡出索-20261102/）（v0.3.24·2026-11-02 精华摘要出索：知识池入库判据加 type:note 跳过（皮叔令「精华摘要不能入检索」），note 99 件含已出索的 8 件、本批净减 91；判据选 type 字段⛔文件名后缀（后缀两套并存=命名不统一实证，且真卡名含「精华」字样会被粗匹配误伤）；承当日 QCN-20261102-002 新律——改入库判据同批升 schema 7→8 强制重建；用例 tmp-note-exclude-test 七条先红后绿（含反误伤/回归钉）；gate0 同口径零退化；回滚点=记忆琥珀/文章卡出索-20261102/）（v0.3.23·2026-11-02 文章卡片目录级出索：新增 _POOL_EXCLUDE_DIRS（判据=知识池下一层目录名，⛔source_type—article 149 张含毛选 128 张，按字段会误伤）+物理文件不动（承 C-2 归属与位置解耦纪律）+同批修 5 条 source 错指针（4 条多插一层 05-知识池/、1 条指 Downloads）并将原文《第 1 集-第一性原理》搬进 03-零碎知识；gate0 语义态同口径对照零退化；回滚点=记忆琥珀/文章卡出索-20261102/（皮叔令「文章卡片里面的卡片没有必要留，作废就是不检索」））（v0.3.22·2026-10-28 条件式 cross-encoder 重排接入 search() 出口（默认关·KB_RERANK=1 可开/--rerank 双开关·7s 硬预算·失败回退基线·gate0 18/36 逐位不变·任务卡§十六接线·版本串归正补记本次头串曾滞后 v0.3.19））（v0.3.21·2026-10-27 蓝图卡分支 text 补 title+source_files·区分型字段入检索面）（v0.3.20·2026-10-27 点名卡地板分1e-4强制入池 + type 白名单加 blueprint-card）（v0.3.19·2026-10-27 卡号可检索三刀：title编号token入text·点名并入标题保底通道·点名卡强制入池(地板分1e-4)·schema4→5强制重建·真尺14/21与改前版逐位相同零退化·生产 kb_serve 已重启验证）（v0.3.18·2026-10-22 Win反馈单V2 N-1：目录名形态归一兜底 _norm_layout_walk·候选链全miss后按 normalize(空格→-) 逐段扫描+漂移显形，根治历史空格形态实盘检索源静默不可达·配套实现 --status 真分支（原死接口被当查询词吃·E-1 状态头机检取）·负例夹具N1五测+E1三测·回滚点=记忆琥珀/fbkV2-fix-20261022/）（v0.3.17·2026-10-17 模块C库容治理：C-2 非卡入库排除表(_NONCARD_EXCLUDE)+缓存schema4·C-5 成长箱纯元块结构过滤(_is_meta_block·标题黑名单弃用改物理判据)·gate0 71%/0.638 前后对照零退化·回滚点=记忆琥珀/模块C-白名单-bak-20261017/）（v0.3.16·2026-10-16 门3换参 K_RRF 60→30·NDCG+3.5pp零Recall代价·标题保底floor机理·真尺n=21验证·回滚点=记忆琥珀search_kb_v0.3.15_K60_改前·母卡§八门3节）（v0.3.15·2026-10-13 技能卡专属分支·任务卡T3 判据预注册见工单§8）（v0.3.14·2026-10-07 CLI实跑落trail·原则17机械锚补全）（前值 v0.3.13·2026-10-05 布局+引擎根双自适应·P2 G4 检索面修复）（第二刀·BM25式+路由加权+ bge 向量 RRF 融合；v0.3 实体直通+单一真源）
 职责: 任务描述 → ①意图路由（5类型查路由表）→ ②检索（路由加权×3 + 词面命中×IDF + 向量余弦）
       → ③Top-K（路径+命中理由+摘要）。输出带纠错标记说明（⛔ 这条没用 → 回写路由表/关键词）。
@@ -487,6 +490,52 @@ def _load_vectors():
         return c
     except Exception:
         return None
+
+
+def _vector_count_status():
+    """返回 (向量数, 不可用原因)：-1=缺失/读取失败，0=空库。
+
+    npy 要求数据文件与元数据成对，沿用 paths 计数；不可用时回落 JSON。
+    JSON 必须取 vectors 字典长度，不能数顶层键。
+    """
+    count = None
+    npy_reason = ""
+    if os.path.isfile(VEC_NPY) and os.path.isfile(VEC_NPY_META):
+        try:
+            with open(VEC_NPY_META, encoding="utf-8") as f:
+                meta = json.load(f)
+            paths = meta.get("paths") if isinstance(meta, dict) else None
+            if not isinstance(paths, list):
+                raise ValueError("npy 元数据 paths 字段缺失或不是列表")
+            if meta.get("model") != MODEL_EFFECTIVE:
+                raise ValueError("npy 模型标签不符（期望 %s）" % MODEL_EFFECTIVE)
+            if _load_vectors_npy() is None:
+                raise ValueError("npy 文件损坏或 shape/dtype 与元数据不符")
+            count = len(paths)
+        except Exception as exc:
+            npy_reason = f"kb_vectors_meta.json 读取失败（{type(exc).__name__}: {exc}）"
+    if count is None and os.path.isfile(VEC_FILE):
+        try:
+            with open(VEC_FILE, encoding="utf-8") as f:
+                data = json.load(f)
+            vectors = data.get("vectors") if isinstance(data, dict) else None
+            if not isinstance(vectors, dict):
+                raise ValueError("JSON 向量字段 vectors 缺失或不是字典")
+            if data.get("model") != MODEL_EFFECTIVE:
+                raise ValueError("JSON 模型标签不符（期望 %s）" % MODEL_EFFECTIVE)
+            count = len(vectors)
+        except Exception as exc:
+            reason = f"kb_vectors.json 读取失败（{type(exc).__name__}: {exc}）"
+            return -1, f"{npy_reason}；{reason}" if npy_reason else reason
+    if count is None:
+        if npy_reason:
+            return -1, npy_reason
+        if os.path.isfile(VEC_NPY) or os.path.isfile(VEC_NPY_META):
+            return -1, "npy 向量文件不完整（需 kb_vectors.npy 与 kb_vectors_meta.json）"
+        return -1, "向量文件缺失（kb_vectors.npy/kb_vectors.json 均不存在）"
+    if count == 0:
+        return 0, "向量库为空（0 个向量）"
+    return count, ""
 
 
 def _get_model():
@@ -1617,7 +1666,9 @@ def _cap_title(t):
 
 
 def card_line(i, d, verbose=False):
-    """一条锚点的人读形态（两行）：编号 [·《书名》· 卡片N] · 标题 ／ 内容句。
+    """一条锚点的人读形态（两行）：[N]「编号·[《书名》·]卡片N·标题」／ 内容句。
+       v0.3.29（2026-11-04 皮叔令「「」加上·更显眼」）：分隔符收紧（·两侧去空格）＋整段
+         「」包裹（显眼·锚点成为可目视引用的单元）。
        退役三项及理由：类型词（src 标签与文件名前缀双写、实测还互相打架——注入块
          src=立场卡 而 title=「技能卡#K005」，即 #S384 说的「标记指向漂移」）；
          路径行（对人零增量：目录义=src、文件名=标题逐字重复，它只服务机器下钻，
@@ -1630,7 +1681,7 @@ def card_line(i, d, verbose=False):
         # 工具条目⛔复读名字：Skill 的 summary 恒等于自身名，直接拿会让第二行把名字再念一遍；
         #   只在与标题不同时才上（无用途描述则宁缺勿滥，一行更干净）。
         _b2 = _body if _body and _body != _ttl else ""
-        out = "[%d] ⚙ %s%s" % (i, _ttl, (("\n    " + _b2[:70]) if _b2 else ""))
+        out = "[%d] ⚙「%s」%s" % (i, _ttl, (("\n    " + _b2[:70]) if _b2 else ""))
     else:
         segs = [d.get("id") or "—"]
         _org = (d.get("origin") or "").strip()
@@ -1640,7 +1691,7 @@ def card_line(i, d, verbose=False):
             segs.append("卡片" + str(d["seq"]))
         _ttl = _cap_title((d.get("dtitle") or d.get("title") or "").strip())
         segs.append(_ttl)
-        out = "[%d] %s\n    %s" % (i, " · ".join(segs), _body[:58])
+        out = "[%d] 「%s」\n    %s" % (i, "·".join(segs), _body[:58])
     if verbose:
         out += "\n    调试: 得分%s | 命中 %s | 路径 %s" % (
             d.get("score", ""), ", ".join(d.get("matched") or []),
@@ -1738,22 +1789,41 @@ def main():
             print(p); return 1
         print(f"📂 下钻: {os.path.relpath(p, HOME)}\n")
         print(body)
+        # stage-2 ①: drill 落 trail（source="drill"·区分于 cli/serve）
+        try:
+            import kb_query_trail as _qt_drill
+        except Exception:
+            _qt_drill = None
+            try:
+                _p_drill = os.path.join(_ENGINE_DIR, "scripts")
+                if _p_drill not in sys.path:
+                    sys.path.insert(0, _p_drill)
+                import kb_query_trail as _qt_drill
+            except Exception:
+                pass
+        if _qt_drill is not None:
+            try:
+                _qt_drill.append_trail(f"--drill {args[1]}", [], [], source="drill", nat=None)
+            except Exception:
+                pass  # 观测层不阻断
         return 0
     if args[0] == "--status":
         # E-1 根治（2026-10-22 上游反馈单V2）：验收记录状态头三行——落记录当时机检取
         # 运行状态，⛔不凭印象；降级态不得混入基线（口径同源=包内 references/steps/
         # step7-verification.md §7b+；此前 --status 仅在 _FAST_ARGS 豁免名单、main()
         # 无分支=被当查询词吃掉的死接口，本批补真实现）。
-        _ok_model, _why = _model_available()
-        _nv = -1
-        try:
-            if os.path.isfile(VEC_NPY_META):
-                _nv = len(json.load(open(VEC_NPY_META, encoding="utf-8")).get("paths", []))
-            elif os.path.isfile(VEC_FILE):
-                _nv = len(json.load(open(VEC_FILE, encoding="utf-8")))
-        except Exception:
-            _nv = -1
-        print("# 状态: %s" % ("语义层在位" if _ok_model else "降级（纯BM25）·原因: %s" % _why))
+        # 语义在位是模型、向量文件、非空向量三条件的合取；任一缺失都显式降级。
+        _ok_model, _model_why = _model_available()
+        _nv, _vector_why = _vector_count_status()
+        _ok_semantic = _ok_model and _nv > 0
+        _reasons = []
+        if not _ok_model:
+            _reasons.append(_model_why or "模型不可用")
+        if _nv <= 0:
+            _reasons.append(_vector_why or "向量库不可用")
+        _status = ("语义层在位" if _ok_semantic else
+                   "降级（纯BM25）·原因: %s" % "；".join(_reasons))
+        print("# 状态: %s" % _status)
         print("# 模型: %s ｜ 向量数: %s" % (MODEL_EFFECTIVE, _nv if _nv >= 0 else "读取失败"))
         print("# 判据: 输出含「⚡语义#」标记=在位；无该标记=降级态记录，不得写入基线")
         return 0

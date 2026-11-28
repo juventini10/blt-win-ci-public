@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# version: v0.2
+# version: v0.8
 """
 guard_doc_consistency.py — 守卫「文档声称」vs「守卫全宇宙实挂」一致性巡检
 
@@ -23,6 +23,11 @@ guard_doc_consistency.py — 守卫「文档声称」vs「守卫全宇宙实挂�
        仓库内脚本根存在但未跟踪（孤儿·§3.0 ①未入库）→ 硬漂移；
        全宇宙守卫目录均找不到（真缺失）→ 硬漂移。
        （2026-08-24 根治：原仅扫 3 仓库根→仓库外宿主原生守卫误报 ghost）
+    ⑨⑩ 自身语法可解析（硬·exit 1·2026-11-11 v0.8）：⑨ 记忆蓝图 登记件的 frontmatter
+        必须能 safe_load；⑩ 自有 .py 的 argparse help 串必须过 `help % {}`。
+        两起自逮：03-进度看板 v1.223 summary 塞未转义引号→YAML 断了没人知（version 类
+        消费者按行 grep 照读）；registrar --fill-missing help 含裸 %→Py3.14 import 即崩
+        →巡检第4腿静默死、verdict=RUNFAIL、sha8 自愈停摆。只在正向腿跑（详见函数头）。
 
 用法：
     python3 guard_doc_consistency.py
@@ -38,6 +43,7 @@ try:
     import sys; sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8")
 except Exception: pass
 import argparse
+import ast
 import datetime
 import json
 import os
@@ -99,6 +105,7 @@ HOST_CONFIGS = {
     "lobsterai": os.path.join(HOME, "Library", "Application Support", "LobsterAI", "openclaw", "state", "openclaw.json"),
     "dsh": os.path.join(os.path.expanduser("[记忆共享中心]"), "开发工具", "five-layer-memory", "src", "index.js"),
     "hermes": os.path.join(HOME, ".hermes", "config.yaml"),
+    "antigravity": os.path.join(HOME, ".gemini", "config", "hooks.json"),
 }
 
 
@@ -894,10 +901,54 @@ def run_selftest():
         for t, g in dd:
             ok += bool(g)
             print("  %s %s" % ("✅" if g else "❌", t))
+    # —— ⑨⑩ 自身语法可解析夹具（2026-11-11·看板 v1.223 YAML 断案 + registrar help 崩案）——
+    #   双向断言：真病灶必红（判据有牙）｜仓库既有合法姿势必绿（防假红）｜仪器缺失必显形
+    with _tf.TemporaryDirectory() as _td9:
+        _fm = os.path.join(_td9, "记忆蓝图")
+        _mc = os.path.join(_td9, "脚本中心")
+        os.makedirs(_fm)
+        os.makedirs(_mc)
+        open(os.path.join(_fm, "bad_quote.md"), "w", encoding="utf-8").write(
+            '---\nversion: v9.1\nsummary: "前值 "旧版" 尾巴"\n---\n正文\n')
+        open(os.path.join(_fm, "good_quote.md"), "w", encoding="utf-8").write(
+            '---\nversion: v9.2\nsummary: "前值 \\"旧版\\" 尾巴"\n---\n正文\n')
+        open(os.path.join(_fm, "corner.md"), "w", encoding="utf-8").write(
+            '---\nversion: v9.3\nsummary: "含「引号」与 57% 空白"\n---\n正文\n')
+        open(os.path.join(_fm, "nofm.md"), "w", encoding="utf-8").write("# 无 frontmatter 的普通笔记\n")
+        open(os.path.join(_mc, "bad_help.py"), "w", encoding="utf-8").write(
+            "import argparse\np = argparse.ArgumentParser()\n"
+            "p.add_argument('--x', help='一次性收敛 57% 空白')\n")
+        open(os.path.join(_mc, "good_help.py"), "w", encoding="utf-8").write(
+            "import argparse\np = argparse.ArgumentParser()\n"
+            "p.add_argument('--x', help='一次性收敛 57%% 空白')\n"
+            "p.add_argument('--y', help='默认 %(default)s 生效')\n"
+            "p.add_argument('--z', help='变量拼接 ' + '50% 空白')\n")
+        _fmbad, _fmuna = check_frontmatter_parse(_td9, fm_roots=("记忆蓝图",))
+        _pybad = check_argparse_help(_td9, help_roots=("脚本中心",))
+        _f = {rel for rel, _m in _fmbad}
+        _h = {rel for rel, _m in _pybad}
+        ee = [
+            ("F1 summary 内未转义 ASCII 引号 → 报红（v1.223 真病灶·判据有牙）",
+             os.path.join("记忆蓝图", "bad_quote.md") in _f),
+            ("F2 \\\" 转义姿势 → 不报（仓库既有写法·防假红）",
+             os.path.join("记忆蓝图", "good_quote.md") not in _f),
+            ("F3 「」全角引号 + md 里的裸 % → 不报（md 非 help 串·两腿不互串）",
+             os.path.join("记忆蓝图", "corner.md") not in _f),
+            ("F4 无 frontmatter 的笔记 → 不管（⛔把普通 md 当登记件=假红）",
+             os.path.join("记忆蓝图", "nofm.md") not in _f),
+            ("F5 help 串含裸 % → 报红（第4腿崩案·Py3.14 add_argument 必 ValueError）",
+             os.path.join("脚本中心", "bad_help.py") in _h),
+            ("F6 %% 转义 / %(default)s / 非常量 help → 不报（argparse 正常用法·防假红）",
+             os.path.join("脚本中心", "good_help.py") not in _h),
+            ("F7 PyYAML 在位 → unavailable=False（仪器缺失时须显形·⛔不得读成已通过）", _fmuna is False),
+        ]
+        for t, g in ee:
+            ok += bool(g)
+            print("  %s %s" % ("✅" if g else "❌", t))
     for t, g in ad:
         ok += bool(g)
         print("  %s %s" % ("✅" if g else "❌", t))
-    total = len(cases) + len(bf) + len(hp) + len(ad) + len(dd)
+    total = len(cases) + len(bf) + len(hp) + len(ad) + len(dd) + len(ee)
     print("自测 %d/%d %s" % (ok, total, "全绿" if ok == total else "有红"))
     return 0 if ok == total else 1
 
@@ -1187,6 +1238,97 @@ def check_official_ref_integrity(repo_root):
     return drift
 
 
+# —— ⑨⑩ 同源件「自身语法可解析」腿（2026-11-11 你追问「这次不对齐之后我怎么知道」轮·两起自逮）——
+# ⑨ 缘起：03-进度看板.md 的 summary 头追加把未转义 ASCII 引号塞进双引号标量 → YAML 断。
+#   git bisect 实证 v1.222 OK / v1.223 FAIL，而全程无人显形——version 类消费者按行 grep
+#   `^version:`，语法断了照读数 ⇒「改完的文档还是不是合法文档」这条断言原本不存在。
+# ⑩ 缘起：manifest_registrar.py 的 --fill-missing help 串含裸 `%`，Py3.14 argparse 在
+#   add_argument 时即 ValueError → 巡检第4腿整条崩 → verdict=RUNFAIL（sha8 自愈实际没跑）。
+#   只在定时位复现（交互 shell 的 python3=3.11 不校验 help）⇒「我手动跑过是绿的」骗不过去。
+# 判据只测可机械提取的一件事：能不能 parse。⛔不评价内容质量（那是 ①-⑧ 的辖区）。
+ARTIFACT_EXCLUDE = ("__pycache__", ".venv", "site-packages", "node_modules",
+                    "记忆琥珀", "归档", "存档包", "真源消副本前备份", "logs", ".git")
+FM_ROOTS = ("记忆蓝图",)
+HELP_ROOTS = ("脚本中心", "数字分身", "开发工具", "自定义层", "记忆蓝图")
+_FM_BLOCK_RE = re.compile(r"^---\n(.*?)\n---\n", re.S)
+
+
+def check_frontmatter_parse(repo_root, fm_roots=None):
+    """返回 (bad, unavailable)。bad=[相对路径, err]；unavailable=PyYAML 缺失（⛔不得读成已通过）。"""
+    try:
+        import yaml
+    except ImportError:
+        return [], True
+    bad = []
+    for sub in (fm_roots or FM_ROOTS):
+        base = os.path.join(repo_root, sub)
+        if not os.path.isdir(base):
+            continue
+        for dp, dn, fn in os.walk(base):
+            dn[:] = [d for d in dn if d not in ARTIFACT_EXCLUDE]
+            for f in fn:
+                if not f.endswith(".md"):
+                    continue
+                fp = os.path.join(dp, f)
+                m = _FM_BLOCK_RE.match(open(fp, encoding="utf-8", errors="replace").read())
+                if not m:
+                    continue  # 无 frontmatter ⇒ 不是登记件，本腿不管
+                try:
+                    yaml.safe_load(m.group(1))
+                except Exception as exc:
+                    # ⛔只 catch ValueError 会漏：PyYAML 的断行/词法错抛 ParserError/ScannerError
+                    #   （均非 ValueError 子类·夹具 F1 实测炸过一次）→ 漏 catch=整腿崩=静默失明
+                    # 消息取 problem+行号：str(exc) 末行是裸 "^"，对人不可用（v1 实踩）
+                    _mk = getattr(exc, "problem_mark", None)
+                    _msg = (getattr(exc, "problem", None) or str(exc).split("\n")[0])[:100]
+                    bad.append((os.path.relpath(fp, repo_root),
+                                "frontmatter L%s %s" % (getattr(_mk, "line", "?"), _msg)))
+    return bad, False
+
+
+def check_argparse_help(repo_root, help_roots=None):
+    """自有 .py 的 argparse help 串必须能过 `help % {}`（Py3.14 _check_help 的判据）。
+    预筛：崩必同时含 `help=` 与 `%`——实测 3626 个 .py 里只有 633 个需要 AST 解析（5.8s→可接受）。"""
+    bad = []
+    for sub in (help_roots or HELP_ROOTS):
+        base = os.path.join(repo_root, sub)
+        if not os.path.isdir(base):
+            continue
+        for dp, dn, fn in os.walk(base):
+            dn[:] = [d for d in dn if d not in ARTIFACT_EXCLUDE]
+            for f in fn:
+                if not f.endswith(".py"):
+                    continue
+                fp = os.path.join(dp, f)
+                txt = open(fp, encoding="utf-8", errors="replace").read()
+                if "help=" not in txt or "%" not in txt:
+                    continue
+                try:
+                    tree = ast.parse(txt)
+                except SyntaxError:
+                    bad.append((os.path.relpath(fp, repo_root), "语法错误·无法解析"))
+                    continue
+                for node in ast.walk(tree):
+                    if not (isinstance(node, ast.keyword) and node.arg == "help"):
+                        continue
+                    try:
+                        v = ast.literal_eval(node.value)
+                    except (ValueError, SyntaxError):
+                        continue  # 非常量 help（拼接/变量）·本腿不追
+                    if isinstance(v, str):
+                        # 判据 = argparse._check_help 的实盘行为（3.14 探针实测：
+                        #   裸 %s→TypeError、%(default)s→KeyError 均不崩；
+                        #   `%` 后接非格式字符（如 "57% 空白"）→ValueError=import 即死）
+                        try:
+                            v % {}
+                        except ValueError:
+                            bad.append((os.path.relpath(fp, repo_root),
+                                        "L%d help 串含裸 %%（Py3.14 argparse 必崩·改 %%%%）" % node.lineno))
+                        except Exception:
+                            pass  # TypeError/KeyError：3.14 实测不崩（import 照过）⇒⛔不误报成腿崩
+    return bad
+
+
 def main():
     ap = argparse.ArgumentParser(description="守卫 文档声称 vs 守卫全宇宙实挂 一致性巡检")
     ap.add_argument("--settings", default=DEFAULT_SETTINGS)
@@ -1277,6 +1419,15 @@ def main():
     off_drift = check_official_ref_integrity(repo_root)
     drift = drift or bool(off_drift)
 
+    # —— ⑨⑩ 自身语法可解析（只在正向腿跑：reverse/script-center 是同一批文档的另一视角，
+    #     重复跑 = 白付 7s×2 且摘要口径不变·正向腿是权威全量腿）——
+    fm_bad = py_bad = []
+    fm_unavail = False
+    if not args.reverse and not args.script_center:
+        fm_bad, fm_unavail = check_frontmatter_parse(repo_root)
+        py_bad = check_argparse_help(repo_root)
+        drift = drift or bool(fm_bad) or bool(py_bad) or fm_unavail
+
     if args.json:
         print(json.dumps({
             "actual_mounts": {k: sorted(v) for k, v in sorted(actual.items())},
@@ -1294,6 +1445,9 @@ def main():
             "backflow_stock_debts": bf_stock,
             "article_number_collisions": [[f, d] for f, d in art_dups],
             "official_ref_symbol_drift": off_drift,
+            "frontmatter_unparseable": [list(b) for b in fm_bad],
+            "frontmatter_leg_unavailable": fm_unavail,
+            "argparse_help_crash": [list(b) for b in py_bad],
             "drift": drift,
         }, ensure_ascii=False, indent=2))
     else:
@@ -1390,6 +1544,27 @@ def main():
                 print(f"   … 其余 {len(off_drift)-40} 处")
         else:
             print("✅ 官方源引用符号全部在位（文档引用的 Hermes 官方符号名与 live 源一致）")
+        print()
+        if fm_unavail:
+            # ⛔"查不了"不等于"已通过"：仪器缺失必须显形计红（与 relay 侧 MISS/RUNFAIL 同口径）
+            print("🔴 件⑨frontmatter 语法腿：本端无 PyYAML ⇒ 无法判定（⛔不得读成已通过·pip install pyyaml 后消除）")
+            print("   - 🔴 PY YAML 解释器缺失·件⑨本轮未执行")
+        elif fm_bad:
+            print(f"❌ 件⑨frontmatter 语法断（记忆蓝图 登记件的 YAML 头无法 safe_load·升版动作塞入未转义引号所致）: {len(fm_bad)} 个")
+            for rel, msg in fm_bad[:20]:
+                print(f"   - ❌ {rel}  {msg}  （summary/version 内层 ASCII 引号改 \\\" 或「」后消除）")
+            if len(fm_bad) > 20:
+                print(f"   … 其余 {len(fm_bad)-20} 个")
+        else:
+            print("✅ 件⑨frontmatter 语法：记忆蓝图 全部登记件 YAML 头可 safe_load")
+        if py_bad:
+            print(f"❌ 件⑩argparse help 语法崩（help 串过不了 `help % {{}}`·Py3.14 add_argument 即 ValueError→整腿静默死）: {len(py_bad)} 处")
+            for rel, msg in py_bad[:20]:
+                print(f"   - ❌ {rel}  {msg}")
+            if len(py_bad) > 20:
+                print(f"   … 其余 {len(py_bad)-20} 处")
+        else:
+            print("✅ 件⑩argparse help 语法：自有 .py 的 help 串均可被 % 格式化（Py3.14 不崩）")
         print()
         print("结论:", "发现硬漂移，需修正文档或机制" if drift else "一致，无漂移 ✅")
 

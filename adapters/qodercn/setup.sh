@@ -267,7 +267,7 @@ else
     else
       echo -e "${GREEN}=== [OK] Qoder CN 端部署完成·自验证通过 ===${NC}"
       echo -e "  生效验证：新开 Qoder CN 会话问「你是谁」→ 应自报 Qoder CN 🔮 并带署名规范。"
-      echo -e "  注：settings.json 4 事件钩子由安装器标准分支注册（本脚本不重复注册）。"
+      echo -e "  注：settings.json 5 事件钩子由安装器标准分支注册（本脚本不重复注册）。"
     fi
   else
     echo -e "${RED}=== [X] 自验证 $V_FAIL 项未过——⛔ 不可视为安装成功 ===${NC}"; exit 1

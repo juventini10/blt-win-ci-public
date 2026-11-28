@@ -30,7 +30,20 @@ import sys
 import tempfile
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_PKG = os.path.dirname(os.path.dirname(_HERE))
+def _find_pkg(start):
+    """2026-11-03 体检红账根治：向上逐级找含 install_scripts.py 的真源目录（包内/作者侧通用）。"""
+    d = start
+    for _ in range(6):
+        if os.path.isfile(os.path.join(d, "install_scripts.py")):
+            return d
+        d = os.path.dirname(d)
+    _c = os.path.expanduser("[记忆共享中心]/发布库/五层记忆系统/布洛陀-全平台安装包")
+    if os.path.isfile(os.path.join(_c, "install_scripts.py")):
+        return _c
+    raise FileNotFoundError("install_scripts.py 未找到（向上 6 级 + 包路径兜底）")
+
+
+_PKG = _find_pkg(os.path.dirname(os.path.abspath(__file__)))
 _spec = importlib.util.spec_from_file_location("ins", os.path.join(_PKG, "install_scripts.py"))
 ins = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ins)

@@ -67,12 +67,12 @@ HOME = os.path.expanduser("~")
 ARCHIVE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 # 活体树 = 被检对象；发布树（发布库/包内）不属本守卫职责
 LIVE_TREES = [os.path.join(ARCHIVE, "开发工具"), os.path.join(ARCHIVE, "脚本中心")]
-LEDGER = os.path.join(ARCHIVE, "开发工具", "logs", "runtime", "path_landing_truth.jsonl")
-CACHE = os.path.join(ARCHIVE, "开发工具", "logs", "runtime", "path_landing_truth.cache.json")  # 指纹缓存：域内无变更即复用上次判定
+LEDGER = os.path.join(ARCHIVE, "脚本中心", "logs", "runtime", "path_landing_truth.jsonl")
+CACHE = os.path.join(ARCHIVE, "脚本中心", "logs", "runtime", "path_landing_truth.cache.json")  # 指纹缓存：域内无变更即复用上次判定
 FINGERPRINT = True
 # v1.10.0 逐文件增量缓存（与 verdict_cached 的全局指纹互补：全局指纹判"要不要重算"，
 # filecache 判"每个文件要不要重parse"——域内一改不再全量，成本随变更量收敛·愿景②）
-CACHE2 = os.path.join(ARCHIVE, "开发工具", "logs", "runtime", "path_landing_truth.filecache.json")
+CACHE2 = os.path.join(ARCHIVE, "脚本中心", "logs", "runtime", "path_landing_truth.filecache.json")
 _FC = {}
 _FC_LOADED = [False]
 _FC_DISABLED = False
@@ -508,7 +508,7 @@ def scan_rules_links(base_home=None, base_archive=None):
     canon = set(targets)                            # ④ 实体副本撞真源名
     # v1.9.0 端实体化白名单（2026-10-07 你定端哲学：本端系统文件本端实体化·不做软链·
     #   源更新吸收改由本端主动回流记账。Qoder CN 两件套合法实体，不判副本病）
-    MATERIALIZED_OK = {".qoder-cn/rules/core-soul.md", ".qoder-cn/rules/core-user.md"}
+    MATERIALIZED_OK = {".qoder-cn/rules/core-soul.md", ".qoder-cn/rules/core-user.md", ".qoder/rules/core-soul.md", ".qoder/rules/core-user.md"}
     for p, nm in ents:
         if p.replace(home + os.sep, "~/") in MATERIALIZED_OK or p[len(home) + 1:] in MATERIALIZED_OK:
             continue

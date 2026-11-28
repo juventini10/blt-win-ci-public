@@ -164,7 +164,11 @@ TIER_ORDER = ("D3", "D2", "D1")
 # DOENGLINGZ_CONFIG_DIR（install_scripts --platform 写进钩子命令）> WORKBUDDY_CONFIG_DIR（向后兼容缝·lobsterai 已在用）
 # > --src 端根映射（2026-10-23 MiniMax Code 端接入·端隔离铁律：⛔不设 env 时旧默认 ~/.workbuddy 会把本端台账写进 WorkBuddy 目录=串端）
 # > ~/.workbuddy（旧默认行为·对既有端逐字零影响）
-_SRC_ROOTS = {"minimaxcode": os.path.expanduser("~/.minimax"), "qoderdesktop": os.path.expanduser("~/.qoder")}  # 2026-10-23 MiniMax Code；2026-10-24 Qoder Desktop
+_SRC_ROOTS = {
+    "minimaxcode": os.path.expanduser("~/.minimax"),
+    "qoderdesktop": os.path.expanduser("~/.qoder"),
+    "antigravity": os.path.expanduser("~/.gemini"),
+}  # 2026-10-23 MiniMax Code；2026-10-24 Qoder Desktop；2026-11-26 Antigravity
 
 
 def _dlz_cfg() -> str:
@@ -856,7 +860,7 @@ W3_LEDGER = os.path.join(os.path.expanduser("[记忆共享中心]/脚本中心/l
 #   ③加「全部做完」义务 + 逐条销账自检 → 派发从散文变可执行清单。
 # 降级：调度器/蒸馏中心任一不可读 → 回退硬编码 3 类 + 提示（⛔绝不阻断对话·失败默认放行）。
 _DISTILL_SCHEDULER = os.path.expanduser(
-    "[记忆共享中心]/脚本中心/记忆蒸馏/distillation_scheduler.py")
+    "[记忆共享中心]/脚本中心/distillation_scheduler.py")
 _DISTILL_CENTER = os.path.expanduser("[记忆共享中心]/记忆蒸馏/蒸馏中心.md")
 _TODO_START = "<!-- DISTILLATION-TODO:START -->"
 _TODO_END = "<!-- DISTILLATION-TODO:END -->"
@@ -1023,7 +1027,8 @@ def _inject(prompt: str) -> None:
                         "traework": ("Trae Work", "🤖"), "traecode": ("Trae CN", "💡"),  # 2026-10-09 你令：合并单端更名 Trae CN（key 保留 traecode=台账兼容·图标待三选一）
                         "qodercn": ("Qoder CN", "🔮"),
                         "qoderdesktop": ("Qoder Desktop", "🖥️"),
-                        "minimaxcode": ("MiniMax Code", "🐰")}  # 2026-10-23 MiniMax Code 端接入·徽标🐰与端署名规范一致
+                        "minimaxcode": ("MiniMax Code", "🐰"),  # 2026-10-23 MiniMax Code 端接入·徽标🐰与端署名规范一致
+                        "antigravity": ("Antigravity", "🪐")}  # 2026-11-26 Antigravity 端接入·徽标🪐与端署名规范一致
         _src_key = (_SRC_LABEL or _probe_host or "").strip().lower()
         if _src_key in _END_EMBLEMS:
             _dn, _em = _END_EMBLEMS[_src_key]
@@ -1553,6 +1558,15 @@ def _selfcheck() -> None:
     except Exception:
         pass
     print("  [LobsterAI] %s lobsterai-doenglingz v1.0 转发" % ("✅" if lb_reg else "⚠️ 未注册"))
+    agy_hooks = os.path.expanduser("~/.gemini/config/hooks.json")
+    if os.path.isdir(os.path.dirname(agy_hooks)):
+        agy_reg = False
+        try:
+            with open(agy_hooks, encoding="utf-8") as f:
+                agy_reg = "antigravity_hook_adapter" in f.read()
+        except Exception:
+            pass
+        print("  [Antigravity] %s hooks.PreInvocation 适配器转发" % ("✅" if agy_reg else "⚠️ 未注册"))
     print("  [SSOT] %s" % compute_ssot_hash())
     print("  [W1 触发词] %s" % " / ".join(W1_TRIGGERS))
     print("  [W3 域层] %s" % " / ".join(RUNTIME_TRIGGERS.keys()))

@@ -64,7 +64,11 @@ if "--src" in _a and _a.index("--src") + 1 < len(_a):
 #   > ~/.workbuddy（旧默认行为·WB/Qoder CN 端不变）
 # 病灶：原式只认 WORKBUDDY_CONFIG_DIR，⛔不认 DOENGLINGZ_CONFIG_DIR ⇒ 非 WB 端调本脚本
 #       会把守护台账写进 ~/.workbuddy/（Hermes 端 2026-10-01 实测踩中·已还原留证）。
-_SRC_ROOTS = {"minimaxcode": os.path.expanduser("~/.minimax"), "qoderdesktop": os.path.expanduser("~/.qoder")}  # 2026-10-23 MiniMax Code；2026-10-24 Qoder Desktop
+_SRC_ROOTS = {
+    "minimaxcode": os.path.expanduser("~/.minimax"),
+    "qoderdesktop": os.path.expanduser("~/.qoder"),
+    "antigravity": os.path.expanduser("~/.gemini"),
+}  # 2026-10-23 MiniMax Code；2026-10-24 Qoder Desktop；2026-11-26 Antigravity
 _DLZ_CFG = (os.environ.get("DOENGLINGZ_CONFIG_DIR")
             or os.environ.get("WORKBUDDY_CONFIG_DIR")
             or _SRC_ROOTS.get(_SRC.lower())
@@ -323,16 +327,25 @@ def write_state(text_len, red_hits, hard_hits, reflection_signals, alarm,
 
 def mode_selfcheck():
     """挂载自检：不读 stdin，直接查挂载态"""
-    # 1. 是否在 settings.json Stop 链中
-    settings_path = os.path.expanduser("~/.qoder/settings.json" if _SRC.lower() == "qoderdesktop" else "~/.qoder-cn/settings.json")
+    # 1. 是否在 settings.json / hooks.json Stop 链中
+    _sl = _SRC.lower()
+    if _sl == "antigravity":
+        settings_path = os.path.expanduser("~/.gemini/config/hooks.json")
+        _needles = ("antigravity_hook_adapter", "doenglingz_guard")
+    elif _sl == "qoderdesktop":
+        settings_path = os.path.expanduser("~/.qoder/settings.json")
+        _needles = ("doenglingz_guard",)
+    else:
+        settings_path = os.path.expanduser("~/.qoder-cn/settings.json")
+        _needles = ("doenglingz_guard",)
     in_settings = "❌ 否"
     try:
         with open(settings_path) as f:
             content = f.read()
-        if "doenglingz_guard" in content:
+        if any(n in content for n in _needles):
             in_settings = "✅ 是"
     except Exception:
-        in_settings = "⚠️ 无法读取 settings.json"
+        in_settings = "⚠️ 无法读取配置文件"
 
     # 2. 脚本是否可执行
     script_path = os.path.abspath(__file__)

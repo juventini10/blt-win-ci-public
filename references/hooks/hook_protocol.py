@@ -92,6 +92,13 @@ JSON_HOSTS_BY_PATH = {
 TEXT_HOSTS_BY_PATH = {
     "/.workbuddy/": "workbuddy",
     "/.minimax/": "minimaxcode",  # 2026-10-23 MiniMax Code 端·载荷 transcript_path 含端根（text 形态·与 WB 同口径）
+    # 2026-11-05 补三条纯标签（⛔改形态：这三端本就走默认 text，argv 声明仍最高）：
+    #   病根=A机制漏用归因轮发现 emit 台账里 host="" 占 147 条、无法按端归因，
+    #   而 audit 侧 _host_of 已能由 transcript 路径认出这些端（同源判据，非新造）。
+    "/.workbuddy-ai/": "workbuddy-ai",
+    "/.hermes/": "hermes",
+    "/.qoder/": "qoderdesktop",
+    "/.gemini/": "antigravity",
 }
 
 LEDGER = os.path.expanduser("[记忆共享中心]/脚本中心/logs/runtime/hook_protocol_ledger.jsonl")

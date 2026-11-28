@@ -41,6 +41,10 @@ resolve_py() {  # $1=子目录相对路径（作者机布局） $2=文件名（�
   return 1
 }
 PANEL_PY=$(resolve_py "内容创作" "panel_snapshot.py" || true)
+# 2026-11-04 告警出口同治：装机面 ①生成脚本中心 是**平铺**的，告警件落 <MC>/脚本中心/panel_alert.sh，
+#   而调用行原硬编 内容创作/ 子目录 ⇒ 端用户机上"喊不出去"的通道本身第二次静默死（与 2026-10-26 同病）。
+#   修法＝与 PANEL_PY 同走 resolve_py 三档候选（子目录→平铺→find），⛔不再写死层级。
+ALERT_SH=$(resolve_py "内容创作" "panel_alert.sh" || true)
 EVO_PY=$(resolve_py "记忆蒸馏" "evolution_deviation.py" || true)
 # 2026-09-27 童灵根治：渲染后必须补碰撞合并——panel_snapshot 重渲染会整体覆盖 HTML，
 # 冲掉 07:30 链 merge_collision_viz.py 合并的碰撞仪表盘（幂等，重复跑安全）
@@ -62,9 +66,9 @@ WATCH=(
   "[记忆共享中心]/脚本中心/布洛陀脚本架构设计哲学/01-脚本架构设计通用规范.md"
   "[记忆共享中心]/脚本中心/布洛陀脚本架构设计哲学/04-跨端接入指南.md"
   "[记忆共享中心]/自定义层/待完成工作/okr_quarter.json"
-  # 2026-10-23 根治：面板实读 SYSLOG=开发工具/logs/runtime（panel_snapshot.py:112），
-  # 原监听 脚本中心/logs/runtime 是告警/控制日志目录（12件 vs 133件）→ 指标变了从不触发
-  "[记忆共享中心]/脚本中心/logs/runtime/"
+  # 2026-11-03 路径同源回扫：13件py写读已统一归位 脚本中心/logs/runtime（2026-10-23症状修复就此回调）；
+  # 旧目录监听已摘——同一施工窗内 mavis-trash 处置旧目录（登记已摘再删·C0055），尾巴数据已并入新目录
+    "[记忆共享中心]/脚本中心/logs/runtime/"
   "[记忆共享中心]/成长箱/免疫复发记录.md"
   "[记忆共享中心]/成长箱/experience/规范反哺日志.md"
   "[记忆共享中心]/变更日志.md"
@@ -89,7 +93,15 @@ on_change() {
     echo "[panel_live_watch] 重渲染 $(date '+%H:%M:%S') 数据源变更自动刷新" >> "$LOG" || \
     echo "[panel_live_watch] 重渲染失败 $(date '+%H:%M:%S')" >> "$LOG"
     # v0.3（2026-10-07 野根根治轮·QoderCN）：失败必须显形——原只记日志=静默崩 4 小时无人喊
-    python3 -c 'import sys, os; sys.path.insert(0, os.path.expanduser(os.environ.get("MC_ROOT" ,"$MC_ROOT"))); import hook_protocol; hook_protocol.alert("刷新守护", "panel_live_watch 重渲染失败·活面板停摆（详见 脚本中心/logs/panel_live_watch.log 末行）")' >> "$LOG" 2>&1 || true
+    # 2026-11-03 路径同源回扫根治：原内嵌 -c 的单引号使 $MC_ROOT 兜底成字面量→import 必炸→显形通道自身静默死（实测 log 末行 ModuleNotFoundError）；改走 panel_alert.sh 自定位 helper
+    if [ -n "${ALERT_SH:-}" ]; then
+      # 2026-11-04 同治第二处：helper 自己回退到 $HOME/个人AI档案（装机端必不存在），
+      #   而本件已用 env→自定位把 MC_ROOT 解析对了 ⇒ 显式传 MEMORY_CENTER，⛔让告警件二次猜根。
+      MEMORY_CENTER="$MC_ROOT" bash "$ALERT_SH" "刷新守护" "panel_live_watch 重渲染失败·活面板停摆（详见 脚本中心/logs/panel_live_watch.log 末行）" >> "$LOG" 2>&1 || true
+    else
+      # 告警出口自身不可达 → 至少把"没喊出去"这件事写进日志（⛔静默死正是 v0.3 与 11-03 两轮根治的对象）
+      echo "[panel_live_watch][WARN] panel_alert.sh 不可达 ⇒ 本次告警只落日志，未弹提示" >> "$LOG"
+    fi
 }
 
 # 冷启动自愈：守护拉起即重算当日指标并初始渲染，保证"打开网页即最新"
