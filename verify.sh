@@ -189,6 +189,11 @@ try:
     cap = yaml.safe_load(cap_text) or {}
 except Exception:
     cap = {"system_file_paths": _mini_sysfiles(cap_text)}
+# 2026-11-29 WB 落点迁移修正：user-profile:// 形态的 glob 声明（mini 解析路不带顶层键·此处兜底提取）
+if not cap.get("system_file_profile_glob"):
+    _m = _re.search(r'^\s*system_file_profile_glob:\s*"?([^"#\n]+)"?', cap_text, _re.M)
+    if _m:
+        cap["system_file_profile_glob"] = _m.group(1).strip()
 # 2026-10-03 端级严格评估（用户令·口径=WorkBuddy布洛陀设计哲学/02-三层分离与系统文件映射规范 §六）：
 # 五系统文件 = SOUL.md/IDENTITY.md/USER.md/MEMORY.md/自定义指令（customPrompt 等价物）·⛔SHADOW 不算（L5 投影进 USER.md 的段）。
 # 判据（用户定）：不管什么形式，五件逐件有本端适配载体+内容百分百适配即可——缺键=判红（缺口如实显形·⛔不SKIP不豁免）。
@@ -233,6 +238,18 @@ for k in missing_keys:
 for name, rel in sorted(paths.items()):
     if rel is None:
         print("MERGED\t%s\t无独立载体·并入端主载体（端设计如此·⛔ 不判缺失）" % name)
+    elif str(rel).startswith("user-profile://"):
+        # 2026-11-29 WB 落点迁移修正：宿主按用户 id 分档子目录（glob 经 capability 声明进入）
+        _gp = cap.get("system_file_profile_glob") or ""
+        _cands = []
+        if _gp:
+            import glob as _g
+            _cands = [c for c in _g.glob(os.path.join(cfg, _gp)) if os.path.isdir(c)]
+        _prof = max(_cands, key=os.path.getmtime) if _cands else cfg
+        _full = os.path.join(_prof, str(rel)[len("user-profile://"):])
+        _ok = os.path.isfile(_full) and os.path.getsize(_full) > 0
+        _tag = os.path.basename(_prof) if _cands else "配置根回落"
+        print(("OK" if _ok else "MISS") + "\t%s\t%s（用户档核·%s）" % (name, rel, _tag))
     elif "::" in str(rel):
         fpath, jpath = str(rel).split("::", 1)
         full = os.path.join(cfg, fpath)

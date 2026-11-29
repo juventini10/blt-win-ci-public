@@ -610,13 +610,17 @@
         "C7 当前整树门禁：generate_release --check、smoke、privacy、platform、three-way 全绿",
         "C8 Windows CI 行为背书：当前改动有 success run；未取得不得声明可发布",
         "C9 Loop pending_review：超期账复核并销账，否则不得声明交付完成",
-        "C10 实际 zip 内容级验收：重出 zip/sha256/manifest，对实际 zip 跑内容级与三方一致门禁"
+        "C10 实际 zip 内容级验收：重出 zip/sha256/manifest，对实际 zip 跑内容级与三方一致门禁",
+        "C11 开屏说明：平台更新只讲本轮新端，Skill 独立版本区间，用户收益导向",
+        "C12 未提交改动逐项归属，不覆盖他端 WIP",
+        "C13 package-lock 状态明确",
+        "C14 全新、升级、断点续装三路独立验证"
       ],
       "review_strictness": "严格",
       "max_iterations": 3,
       "custom_notes": "【2026-10-07 全平台包 v2.1.0 轮】B2 衍生加强包巡检整条 N/A——你宣告「全平台安装包=唯一发布包」，加强包已归档非发布对象；已批条目中 C1-C7 强化包专属项与 B2 均已过期，主包用 C1-C8+W1-W5 口径（见本轮报告与 progress）。W1=GitHub blt-win-verify-1007 私仓 ci-matrix；真机首跑 11 红全轮修复后 PASS=35 FAIL=0。教训沉淀：V9 构建链注入须 _guard_index（docstring/多__future__）；发布暂存 rsync 必用 -c（mtime假同实证）；四腿→五腿归一化（mirror-sync 双向/守卫/单向/generate 写入腿全接）。 原备注：衍生加强包巡检(Step B2): 需含 _sync-check.sh 哨兵 + 发布判定三态; 分发卫生闸门0(rm -rf .git + 无作者邮箱)。Hermes加强包实践(2026-08-20): 双入口setup.ps1+verify.ps1已建+真跑验证; config注入bug(双版本同源)已修真验; pkg_report_check.py缺失→按熔断器降级不伪造封口【2026-10-18 V2.2.1 G路径Loop轮·Qoder CN】新增真机腿强制项：Win ci-matrix(blt-win-verify-1007私仓)42项全绿才算收口(T15/T16端到端演练含摘要版合成+骨架非空种子)；隐藏态6件出包+exclude名单须含哈希变体；twin_chain硬隔离KB_*env+HOME自钉(作者机直跑写真库案)；smoke版本腿§节号豁免(行粒度限制在册)。发布判定=✅可对外发布 zip sha=7b8ec5c7。",
       "created_at": "2026-08-13",
-      "last_used": "2026-11-27"
+      "last_used": "2026-11-29"
     },
     {
       "task_type": "评估Skill（excavator）",

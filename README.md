@@ -1,4 +1,4 @@
-# 五层记忆系统 · 布洛陀 2.2.15 多平台版
+# 五层记忆系统 · 布洛陀 2.2.33 多平台版
 
 > **33道题，让你手上的 AI 工具真正理解你。**
 > 适配 **12 端**（包内 12 个 `capability.yaml`；千问 / TeleAgent 为规划占位，不计入支持数）——WorkBuddy / Qoder CN / Qoder Desktop / Trae CN / MiniMax Code / ZCode / 豆包办公 / Hermes / Antigravity / AutoClaw（旧客户端兼容层）/ LobsterAI（收尾中·暂不推荐）/ Zwork（AutoClaw 新客户端）。
@@ -8,10 +8,10 @@
 > | 端 | 装完你会得到 | 还要你做什么 |
 > |:---|:---|:---|
 > | WorkBuddy | 系统文件 + 40 个自动值守钩子 | **「自定义指令」粘贴进设置框 1 步** |
-> | Qoder CN | 规则三文件 + 5 事件钩子 | 无 |
-> | Qoder Desktop | 五系统文件 + rules/ 常驻 + settings.json 6 事件 23 条命令 | 无 |
+> | Qoder CN | 规则三文件 + 5 事件钩子（UPS/Stop 单一聚合入口） | 无 |
+> | Qoder Desktop | 五系统文件 + rules/ 常驻 + settings.json 4 事件 20 条（作者机另含 2 个权限探针，共 6/22） | 无 |
 > | Trae CN | 规则三文件 + 6 事件钩子（25 件） | 无 |
-> | MiniMax Code | 系统文件三合一（AGENTS.md + user.md + MEMORY.md）+ 3 事件钩子（17 条·Stop 走 JSON 契约适配器） | 无（⚠️ **用默认会话**·长期记忆只对内置默认会话开放） |
+> | MiniMax Code | 系统文件三合一（AGENTS.md + user.md + MEMORY.md）+ 3 事件钩子（20 条·Stop 8 条走 JSON 契约适配器 + 2 条 TSL 直挂 + SessionStart 4） | 无（⚠️ **用默认会话**·长期记忆只对内置默认会话开放） |
 > | ZCode | 规则三文件 + 7 事件钩子 + 数据清理 | 无 |
 > | 豆包办公 | **待粘贴文本**（本端无规则目录） | **手动粘贴 1 步** |
 > | Hermes | 规则三文件 + **18 个插件**（人格注入 / 路由 / 守卫 / 台账） | 无 |
@@ -65,7 +65,7 @@
 |:-----|:-----|
 | 系统日志 / system-logger | 统一记录任务与系统事件，行为可追溯 |
 | Shall We Talk | 深度对话，挖出你没意识到的认知 |
-| 唤醒记忆 / awaken-memory-system | 加载刷新记忆系统，带完整上下文上岗 |
+| 唤醒记忆系统 / awaken-memory-system | 加载刷新记忆系统，带完整上下文上岗 |
 | 每日伙伴 / daily-buddy | 晨规划·记账·晚复盘，节奏管家 |
 | 迁理之外 / meta-aletheia | 五种哲学视角，给判断换思维框架 |
 | 成长箱 / growth-box | 把错误变经验资产，越用越聪明 |
@@ -75,6 +75,8 @@
 | 好好学习 / good-good-study | 共同学习引擎，知识变立场卡 |
 | 豆包办公端专属 · 布洛陀办公规则 | 豆包端铁律 + 3 核心守卫内嵌校验（该端无钩子面·靠 Skill 承载） |
 | 豆包办公端专属 · 童灵切片导航（豆包） | 豆包端童灵 K2 域切片按需加载 + 上岗激活 |
+
+> Skill 的中英文名与别名以 `references/skills/名册.md` 为唯一真源（守卫 `skill_name_registry_check.py` 逐件回指实盘）。
 
 **它们如何联动**：
 

@@ -550,7 +550,7 @@ def hit_detail(skill, text):
     强度（v3.3.0 刀3·PAT-142 强指令分级·真源=通道来源，⛔另立名单）：
       strong（weak=False）= 原生触发短语整词命中 ∨ 命令式前缀通道——你真说了该 Skill 写明的话
       weak （weak=True） = 仅语义标签散列通道命中——词素被子串匹配拽进来的（`笔记`⊂`笔记本`）
-    下游消费方 = route_inject_prompt.py：strong 才下发祈使指令，weak 一律降级为候选提示（非指令）。
+    下游消费方 = route_inject_prompt.py：strong 才下条件式调用提示，weak 一律降级为候选提示（非指令）。
     取证（2026-11-11·三条真原话离线复现）：sucair←`笔记`／good-good-study←`学习` 皆 weak 通道，
       即三次假阳性里的两次都是"弱通道 + 强指令"的错配（内部记录/003）。
     """
@@ -643,6 +643,7 @@ _GATE_POS = [
     ("triwich", "分析一下这本书的思想脉络", "有'这本'无管理动作·必留"),
     ("awaken-memory-system", "唤醒记忆", "动词组合=契约合法域·短语通道必留"),
     ("awaken-memory-system", "启动记忆系统", "全命令=短语通道必留"),
+    ("system-logger", "把这次改动记入系统日志", "写入动作=强触发"),
 ]
 _GATE_NEG = [
     # ⛔ 用真机原话当夹具（第一版用转写「认可，任务卡记录进度」⇒ 自测全绿却漏治真病例）
@@ -687,6 +688,7 @@ _GATE_STRENGTH = [
      "weak"),
     ("daily-buddy", "帮我写今天的日记，晚上复盘一下", "strong"),
     ("growth-box", "记到成长箱", "strong"),
+    ("system-logger", "你看一下系统日志", "weak"),
 ]
 # 豁免表回归（v1.2·2026-11-09）：裸词素负例归豁免闸，⛔混入 _GATE_NOHIT
 #   （M2 变异只短路垃圾否决，混入=假红·回归闸自捕）。

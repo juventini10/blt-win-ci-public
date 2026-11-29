@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# TRUTH_OF: 脚本中心/tsl_tree_hook.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
+# TRUTH_OF: 脚本中心/分身/tsl_tree_hook.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # -*- coding: utf-8 -*-
 """
 tsl_tree_hook.py — TSL 树强制产出件（WB 端 Stop 链·v1.4）
@@ -32,7 +32,10 @@ try:
 except Exception: pass
 import sys as _sys, os as _os; _SCROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))); _SCROOT in _sys.path or _sys.path.insert(1, _SCROOT)  # sc-rootfix-20261014 域搬补路
 import os, re, sys, json, subprocess
+import tsl_round as _tr
 from datetime import datetime, timedelta
+
+__version__ = "v1.8"  # v1.8（2026-11-29·全端单生产者）：所有端 Stop 只验 round artifact，不再产树；生产统一交给 tsl_emit。
 
 # v1.2（2026-09-30 by ZCode·皮叔令「遗留3项按ZCode端特性做最优适配」）：跨端适配三改——
 #   ① OUT env 化（TSL_TREE_OUT·ZCode 独立树槽 ~/.zcode/tsl_last_tree.md·根除 WB/ZCode 共槽互相覆盖；
@@ -379,27 +382,48 @@ def _self_test():
                                     ensure_ascii=False) + "\n")
             return fp
 
-        # E1 未贴树 → rc=2 且 stderr 带判缺原因（本轮插桩的可观测性自证）
+        # E1 无 round artifact → rc0 + alarm true（只验不产）
         tp = _mk_transcript("这回合我没贴任何树", "notree")
         r = subprocess.run([_s.executable, me], input=json.dumps({"session_id": "probe-sid", "transcript_path": tp}),
                            capture_output=True, text=True, timeout=180, env=env, cwd=tmp)
-        ck("E1 未贴→rc2+原因可读", r.returncode == 2 and "判缺原因=" in (r.stderr or ""),
-           "rc=%d why=%s" % (r.returncode, [l for l in (r.stderr or "").splitlines() if "判缺原因" in l][:1]))
-        # E2 已贴真树 → rc=0 且 pasted=true（同 transcript 换成含本轮权威树）
-        rv = subprocess.run([_s.executable, VERIFY, "--since",
-                             (datetime.now() - timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M"), "--full"],
-                            capture_output=True, text=True, timeout=180, env=env, cwd=tmp)
-        m = re.search(r"TSL-stamp ([0-9a-f]{8})", rv.stdout or "")
-        if not m:
-            skip += 1; print("  \u23ed E2 跳过（tsl_verify 未产树·不静默）")
-        else:
-            tp2 = _mk_transcript(rv.stdout, "pasted")
-            r2 = subprocess.run([_s.executable, me], input=json.dumps({"session_id": "probe-sid", "transcript_path": tp2}),
-                                capture_output=True, text=True, timeout=180, env=env, cwd=tmp)
-            ck("E2 已贴真章→rc0+pasted", r2.returncode == 0 and '"pasted": true' in (r2.stdout or ""),
-               "rc=%d stamp=%s" % (r2.returncode, m.group(1)))
-        # E3 变异哨兵：把 why 写死为空 → U5/E1 应红（此处只验证 why 非恒空）
+        ck("E1 无 round→alarm true", r.returncode == 0 and '"alarm": true' in (r.stdout or ""),
+           "rc=%d out=%s" % (r.returncode, (r.stdout or "")[:120]))
+        # E2 旧 Stop 产树模式已退役：此例改为显形跳过，不冒充覆盖
+        skip += 1; print("  \u23ed E2 旧 Stop 产树模式已退役（由 E4 单生产者覆盖）")
+        # E3 why 非恒空（有牙哨兵）
         ck("E3 why 非恒空（有牙哨兵）", _relay_why("随便一段没有树的文本", "deadbeef") != "")
+        # E4 Qoder CN：Stop 只验不产，错端/错 bundle 不生成新 stamp。
+        qroot = os.path.join(tmp, ".qoder-cn")
+        os.makedirs(qroot)
+        now_s = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        with open(os.path.join(qroot, "ups_aggregator_ledger.jsonl"), "w", encoding="utf-8") as f:
+            f.write(json.dumps({"ts": now_s, "session_id": "qcn-sid", "bundle_id": "qcn-b1"}) + "\n")
+        with open(os.path.join(qroot, "doenglingz_inject_state.json"), "w", encoding="utf-8") as f:
+            f.write(json.dumps({"ts": datetime.now().isoformat(timespec="seconds"),
+                                "session_id": "qcn-sid", "d_tier": "D3"}) + "\n")
+        qbody = "🧾 TSL 机械核验 v0.11.16\n├─ L0 接入态 ✅做到\n🔏 TSL-stamp deadbeef\n"
+        qart = {"round_id": "qcn-b1", "session_id": "qcn-sid", "bundle_id": "qcn-b1",
+                "since": "2026-11-29 13:00", "stamp": "deadbeef",
+                "stdout_sha256": _tr.sha256_text(qbody), "tree_sha256": "cafebabe",
+                "full_stdout": qbody, "created_at": now_s}
+        qrp = os.path.join(qroot, "tsl_round.json")
+        _tr.atomic_write_json(qrp, qart)
+        qtp = _mk_transcript(_tr.fenced_block(qbody), "qcn-pasted")
+        qenv = dict(env)
+        qenv.update({"DOENGLINGZ_CONFIG_DIR": qroot, "WORKBUDDY_CONFIG_DIR": qroot,
+                     "TSL_CONFIG_ROOT": qroot, "TSL_ROUND_PATH": qrp,
+                     "TSL_INJECT_STATE": os.path.join(qroot, "doenglingz_inject_state.json"),
+                     "TSL_HOOK_RAN": os.path.join(qroot, "tsl_tree_hook_ran.json"),
+                     "TSL_FIRE_STATE": os.path.join(qroot, "tsl_tree_fire_state.json")})
+        qr = subprocess.run([_s.executable, me], input=json.dumps({"session_id": "qcn-sid", "transcript_path": qtp}),
+                            capture_output=True, text=True, timeout=60, env=qenv, cwd=tmp)
+        ck("E4 Qoder CN 只验不产", qr.returncode == 0 and '"verify-only"' in (qr.stdout or "")
+           and json.load(open(qrp, encoding="utf-8"))["stamp"] == "deadbeef")
+        badtp = _mk_transcript("没有 TSL block", "qcn-missing")
+        qr2 = subprocess.run([_s.executable, me], input=json.dumps({"session_id": "qcn-sid", "transcript_path": badtp}),
+                             capture_output=True, text=True, timeout=60, env=qenv, cwd=tmp)
+        ck("E5 Qoder CN 缺树只告警不产新树", qr2.returncode == 0 and '"alarm": true' in (qr2.stdout or "")
+           and json.load(open(qrp, encoding="utf-8"))["stamp"] == "deadbeef")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("[tsl_tree_hook self-test] %d/%d 通过（跳过 %d）" % (ok, ok + fail, skip))
@@ -417,6 +441,29 @@ def main():
         _fire_state_clear()   # v1.4：清残留（防跨回合误触发·非 D3 无树义务）
         print(json.dumps({"tsl_tree": "skip",
                           "reason": "non-D3 (%s): TSL tree only for D3" % (tier or "no-tier")}))
+        return
+    if not sid:
+        print(json.dumps({"tsl_tree": "skip", "reason": "no session_id"}))
+        return
+    # v1.8 全端单生产者：Stop 只读 round artifact 做对账，⛔不再调用 tsl_verify。
+    if _END_ROOT:
+        art = _tr.load_round()
+        latest = _tr.latest_bundle(sid, _END_ROOT)
+        bid = str((latest or art or {}).get("bundle_id", ""))
+        text = _get_assistant_text(payload)
+        tp = payload.get("transcript_path") if isinstance(payload, dict) else ""
+        if tp:
+            text = _tr.round_text_from_transcript(tp) or text
+        ok, why = _tr.validate_reply(text, art, sid, bid)
+        stamp = str((art or {}).get("stamp", ""))
+        _mark_hook_ran(sid, stamp)
+        if ok:
+            print(json.dumps({"tsl_tree": "verify-only", "pasted": True,
+                              "stamp": stamp, "bundle": bid, "alarm": False}))
+        else:
+            print(json.dumps({"tsl_tree": "missing", "pasted": False,
+                              "stamp": stamp, "bundle": bid, "alarm": True,
+                              "reason": why}))
         return
     if not os.path.exists(VERIFY):
         print(json.dumps({"tsl_tree": "skip", "reason": "tsl_verify.py not found"}))

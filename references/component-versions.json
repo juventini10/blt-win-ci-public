@@ -1,29 +1,29 @@
 {
- "package_version": "2.2.15",
- "as_of": "2026-11-27",
+ "package_version": "2.2.33",
+ "as_of": "2026-11-29",
  "components": {
   "system_rules": "v8.59",
   "skills": {
-   "awaken-memory-system": "8.5.4",
-   "clock-loop": "4.23.1",
-   "daily-buddy": "3.56.0",
-   "good-good-study": "1.2.17",
-   "growth-box": "4.20.0",
+   "awaken-memory-system": "8.5.5",
+   "clock-loop": "4.23.3",
+   "daily-buddy": "3.56.1",
+   "good-good-study": "1.2.19",
+   "growth-box": "4.20.1",
    "meta-aletheia": "3.11.1",
    "shall-we-talk": "1.7.9",
-   "sucair": "4.20.0",
-   "system-logger": "3.19.10",
+   "sucair": "4.20.1",
+   "system-logger": "3.20.2",
    "triwich": "4.12.38"
   },
   "script_system": {
-   "files": 303,
+   "files": 320,
    "version": "1.0.0"
   },
   "digital_twin": {
    "as_of": "2026-10-08",
    "scope": "运行件白名单（09-19 融包终裁·09-20 方案A：运行件随包·本体内容件禁）",
    "files": {
-    "devtools": 265,
+    "devtools": 276,
     "scripts": 16,
     "gates": 5,
     "k2-slice-generator": 3,
@@ -69,9 +69,9 @@
    },
    "qodercn": {
     "status": "完整",
-    "get": "规则三文件+5事件钩子·自动注入",
+    "get": "规则三文件+5事件钩子·UPS 单一聚合入口+宿主收讫对账",
     "manual": false,
-    "note": "同上（install_scripts 承载）"
+    "note": "2026-11-29：UserPromptSubmit 收敛为 ups_aggregator --profile qodercn，11 provider 内部执行；Stop ups_receipt_guard 对账 bundle_id。"
    },
    "traecn": {
     "status": "完整",
@@ -122,9 +122,9 @@
    },
    "qoderdesktop": {
     "status": "完整",
-    "get": "五系统文件+rules/常驻+AGENTS/MEMORY+settings.json 6事件23条命令",
+    "get": "五系统文件+rules/常驻+AGENTS/MEMORY+settings.json 4事件20条（作者机含2探针共6/22）",
     "manual": false,
-    "note": "2026-11-13 入包；注册面 ~/.qoder/settings.json，由端 setup 单点写入。"
+    "note": "2026-11-13 入包；2026-11-29 对齐 UPS 单入口+17 Stop，包内 4 事件 20 条；注册面 ~/.qoder/settings.json，由端 setup 单点写入。"
    },
    "antigravity": {
     "status": "完整",

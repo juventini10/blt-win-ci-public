@@ -1,5 +1,5 @@
 #!/bin/bash
-# TRUTH_OF: 脚本中心/watch_control_loop.sh   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
+# TRUTH_OF: 脚本中心/守卫/watch_control_loop.sh   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # watch_control_loop.sh — 控制论闭环看门狗（单一观察器·归 WorkBuddy 管）
 # 愿景：全自动化·不依赖人记得。自动判定闭环是否真在跑，死了就告警。
 # 判活逻辑：读 self_optimization_audit.jsonl 末条 ts；若距 now > 35min 且无当日 evolution_deviation 产出 → 写告警进系统日志。

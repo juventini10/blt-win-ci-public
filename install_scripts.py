@@ -134,7 +134,8 @@ ROSTER = [
     ("Stop", ".", "references/scripts", "run_registry_guards.sh", ["run_registry_guards.ps1"]),
 
     # —— 数字分身（随分身启用；未部署分身者钩子会安全空转）——
-    ("UserPromptSubmit", ".", "references/digital-twin/devtools", "doenglingz_inject_prompt.py", []),
+    ("UserPromptSubmit", ".", "references/digital-twin/devtools", "doenglingz_inject_prompt.py",
+     ["tsl_emit.py", "tsl_round.py", "tsl_relay_ready.py", "tsl_end_verify.py", "tsl_verify.py", "transcript_reader.py"]),
     # 2026-11-04 事件腿接线根治（10-13 登记「在包但各端 setup 未做」→ 腿B 判尸体的存量）：
     #   此前 promote 件随包落盘却从不注册＝文件在、腿不响。作者侧 11-04 本机实挂活证后入 ROSTER。
     #   ⚠️ matcher：ROSTER 无 matcher 列（register_hooks 生成条目不带 matcher），故本件以"全工具触发"挂载——
@@ -147,6 +148,13 @@ ROSTER = [
     ("PreToolUse", ".", "references/digital-twin/devtools", "doenglingz_skill_onduty_tier_promote.py", []),
     ("Stop", ".", "references/digital-twin/devtools", "twin_verdict_ledger.py", []),
     ("Stop", ".", "references/digital-twin/devtools", "twin_changelog_guard.py", []),
+    # 2026-11-29 全端 TSL 单生产者：所有端统一 Stop 只验与序列等值。
+    ("Stop", ".", "references/digital-twin/devtools", "doenglingz_level_declare_guard.py",
+     ["transcript_reader.py"]),
+    ("Stop", ".", "references/digital-twin/devtools", "tsl_closeout_guard.py",
+     ["tsl_tree_hook.py", "tsl_round.py", "transcript_reader.py"]),
+    ("Stop", ".", "references/digital-twin/devtools", "tsl_tree_hook.py",
+     ["tsl_verify.py", "tsl_round.py", "transcript_reader.py"]),
 ]
 
 TEXT_EXT = (".py", ".sh", ".yaml", ".yml", ".json", ".md",
@@ -1576,7 +1584,7 @@ def _interp_for(subpath):
 
     病根：原 `_hook_command` 无条件把钩子件交给 python——Windows 拼成
     `python.exe run_registry_guards.sh`、mac/Linux 拼成 `python3 同一件`，两者都是
-    SyntaxError，Stop 守卫链入口装机即哑（ROSTER 51 件 .py + 1 件 .sh，.sh 必死）。
+    SyntaxError，Stop 守卫链入口装机即哑（ROSTER 40 条 .py/.sh·.sh 必死）。
     判据=凡注册命令一律按扩展名分派；未知扩展名回落 bash（⛔不回落 python——
     python 能跑的件由 .py 显式表达，回落 python 等于把"不知道"当"能跑"）。
     """
@@ -1604,6 +1612,40 @@ def _hook_command(subpath):
         return ('BULUOTUO_RUNTIME_PATHS="%s" MSYS_NO_PATHCONV=1 %s "%s"'
                 % ((os.path.join(_CFG_ROOT_ABS, "doenglingz", "runtime_paths.json")).replace("\\", "/"), interp, p))
     cmd = "%s %s" % (interp, p)
+    # 2026-11-29：Qoder CN 的 UserPromptSubmit 只注册聚合器一条。
+    # provider 文件仍由 ROSTER/extra_hooks 部署，注册面不再逐件直挂。
+    if _PLATFORM_ID == "qodercn" and os.path.basename(subpath) == "ups_aggregator.py":
+        mc = globals().get("MC_PATH", "")
+        cmd = ("env MEMORY_CENTER=%s DOENGLINGZ_CONFIG_DIR=%s WORKBUDDY_CONFIG_DIR=%s %s"
+               " UserPromptSubmit --profile qodercn --hook-protocol=json"
+               % (mc, _CFG_ROOT_ABS, _CFG_ROOT_ABS, cmd))
+        return cmd
+    # 2026-11-29：Stop 单一聚合入口。显式传本端 registry/ledger/state，
+    # 使 --cfg-root 隔离装与真实安装使用同一套落点，不依赖默认 HOME 推断。
+    if _PLATFORM_ID == "qodercn" and os.path.basename(subpath) == "stop_hook_aggregator.py":
+        mc = globals().get("MC_PATH", "")
+        cfg = _CFG_ROOT_ABS
+        cmd = ("env MEMORY_CENTER=%s DOENGLINGZ_CONFIG_DIR=%s WORKBUDDY_CONFIG_DIR=%s %s"
+               " --registry %s --ledger %s --state %s"
+               % (mc, cfg, cfg, cmd,
+                  os.path.join(cfg, "stop_hooks_registry.json"),
+                  os.path.join(cfg, "stop_hook_ledger.jsonl"),
+                  os.path.join(cfg, "stop_hook_state.json")))
+        return cmd
+    # 2026-11-29：Qoder CN TSL 三件显式绑定本端配置根与判据源，避免默认回 .workbuddy。
+    if _PLATFORM_ID == "qodercn" and os.path.basename(subpath) in (
+            "tsl_tree_hook.py", "tsl_closeout_guard.py"):
+        mc = globals().get("MC_PATH", "")
+        cmd = ("DOENGLINGZ_CONFIG_DIR=%s WORKBUDDY_CONFIG_DIR=%s TSL_CONFIG_ROOT=%s %s"
+               % (_CFG_ROOT_ABS, _CFG_ROOT_ABS, _CFG_ROOT_ABS, cmd))
+        return cmd
+    if _PLATFORM_ID == "qodercn" and os.path.basename(subpath) == "doenglingz_level_declare_guard.py":
+        mc = globals().get("MC_PATH", "")
+        lvl = os.path.join(mc, "记忆蓝图", "04_系统文件设计", "数字分身设计哲学",
+                           "08-会话级L7验证清单.md")
+        cmd = ("DOENGLINGZ_CONFIG_DIR=%s WORKBUDDY_CONFIG_DIR=%s DOENGLINGZ_LEVEL_SRC=%s %s"
+               % (_CFG_ROOT_ABS, _CFG_ROOT_ABS, lvl, cmd))
+        return cmd
     # v2.0.1 多端（2026-09-30 L3审计根治）：非WB端注册分身运行时钩子时注入配置根 env——
     # 缺省回 ~/.workbuddy=state/采样台账落点错位；DOENGLINGZ_CONFIG_DIR 由本命令显式给定。
     if _PLATFORM_ID not in ("", "workbuddy") and os.path.basename(subpath).startswith(("doenglingz_", "twin_")):
@@ -1655,6 +1697,63 @@ def write_guard_baseline(deployed, dry=False):
         print("⚠️ 期望基线写入失败（%s）——期望面判据降级·⛔不阻断安装" % e)
         return False
     print("🧭 期望基线已写：%d 事件 %d 条 → %s" % (len(exp), sum(len(v) for v in exp.values()), fp))
+    return True
+
+
+def _write_stop_registry(deployed, dry=False):
+    """Qoder CN Stop provider 名册：从部署清单派生，升级时合并既有 provider。
+
+    只写新用户可执行的通用路径，不复制作者机 registry；既有注册项若不在本轮部署集，
+    按原样保留，避免升级静默抹掉作者/用户自定义 provider。TSL 三件强制同步执行。
+    """
+    if _PLATFORM_ID != "qodercn" or not any(
+            ev == "Stop" and main == "stop_hook_aggregator.py"
+            for ev, _sub, _sd, main in deployed):
+        return False
+    entries = []
+    deployed_mains = set()
+    for ev, sub, _sd, main in deployed:
+        if ev != "Stop" or main == "stop_hook_aggregator.py":
+            continue
+        deployed_mains.add(main)
+        entries.append({
+            "name": main,
+            "command": _hook_command(sub),
+            "timeout": 60,
+            "async": False,
+        })
+    fp = os.path.join(os.path.dirname(SETTINGS), "stop_hooks_registry.json")
+    existing = []
+    if os.path.isfile(fp):
+        try:
+            with open(fp, encoding="utf-8") as f:
+                existing = json.load(f)
+            if not isinstance(existing, list):
+                existing = []
+        except (OSError, ValueError):
+            existing = []
+    def _main_of(entry):
+        name = str(entry.get("name", ""))
+        if ".py" in name:
+            return name[:name.index(".py") + 3]
+        cmd = str(entry.get("command", "")).replace('"', " ").split()
+        for token in cmd:
+            if token.endswith(".py"):
+                return os.path.basename(token)
+        return name
+    preserved = [e for e in existing if isinstance(e, dict) and _main_of(e) not in deployed_mains]
+    entries = preserved + entries
+    if dry:
+        print("[dry-run] Stop provider 名册将写 → %s（%d 条·保留 %d 条既有）"
+              % (fp, len(entries), len(preserved)))
+        return True
+    os.makedirs(os.path.dirname(fp), exist_ok=True)
+    tmp = fp + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(entries, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, fp)
+    print("🧭 Stop provider 名册已写：%d 条（保留既有 %d）→ %s"
+          % (len(entries), len(preserved), fp))
     return True
 
 
@@ -1722,6 +1821,35 @@ def register_hooks(deployed, dry=False):
         return None
 
     added = skipped = migrated = 0
+    stop_pruned = False
+    # Qoder CN：UPS/Stop 单一聚合入口。仅当聚合器确实在部署清单时才收敛；
+    # 缺聚合器则保持原样并让 verify 报缺，⛔不能把整事件静默删空。
+    if _PLATFORM_ID == "qodercn" and any(
+            ev == "UserPromptSubmit" and main == "ups_aggregator.py"
+            for ev, _sub, _sd, main in deployed):
+        deployed = [row for row in deployed
+                    if row[0] != "UserPromptSubmit" or row[3] == "ups_aggregator.py"]
+    if _PLATFORM_ID == "qodercn" and any(
+            ev == "Stop" and main == "stop_hook_aggregator.py"
+            for ev, _sub, _sd, main in deployed):
+        _write_stop_registry(deployed, dry)
+        # 升级用户旧的 Stop 直挂条目也收敛，保证注册面最终只有聚合器一条；
+        # 已正确挂载时保留原条目，确保重复安装幂等。
+        _stop_before = sum(len(g.get("hooks") or []) for g in (hooks.get("Stop") or [])
+                           if isinstance(g, dict))
+        _kept_stop = []
+        for _grp in (hooks.get("Stop") or []):
+            if not isinstance(_grp, dict):
+                continue
+            _hs = [h for h in (_grp.get("hooks") or [])
+                   if isinstance(h, dict) and "stop_hook_aggregator.py" in h.get("command", "")]
+            if _hs:
+                _kept_stop.append(dict(_grp, hooks=_hs[:1]))
+                break
+        hooks["Stop"] = _kept_stop
+        stop_pruned = _stop_before != len(_kept_stop)
+        deployed = [row for row in deployed
+                    if row[0] != "Stop" or row[3] == "stop_hook_aggregator.py"]
     for ev, sub, _sd, _m in deployed:
         arr = hooks.setdefault(ev, [])
         base = os.path.basename(sub)
@@ -1737,18 +1865,25 @@ def register_hooks(deployed, dry=False):
             # 旧命令定向迁移（A3 根治二腿）：幂等键原为 basename，命令体一旦写错
             # （如 .sh 交给 python）就永久锁死——重装只"跳过"不"纠正"。现比对命令体，
             # 不一致即就地改写。⛔不动命令体不含该 basename 的用户自造条目。
-            if exist.get("command") == want:
+            want_timeout = 90 if _m == "stop_hook_aggregator.py" else None
+            timeout_ok = want_timeout is None or exist.get("timeout") == want_timeout
+            if exist.get("command") == want and timeout_ok:
                 skipped += 1
                 continue
             if not dry:
                 exist["command"] = want
+                if want_timeout is not None:
+                    exist["timeout"] = want_timeout
             migrated += 1
             continue
         if not dry:
-            arr.append({"hooks": [{"type": "command", "command": want}]})
+            hook_rec = {"type": "command", "command": want}
+            if _m == "stop_hook_aggregator.py":
+                hook_rec.update({"name": "stop_hook_aggregator", "timeout": 90})
+            arr.append({"hooks": [hook_rec]})
         added += 1
 
-    if not dry and (added or migrated):
+    if not dry and (added or migrated or stop_pruned):
         if os.path.isfile(SETTINGS):
             shutil.copy2(SETTINGS, SETTINGS + ".bak-installscripts")
         with open(SETTINGS, "w", encoding="utf-8") as f:
@@ -2028,11 +2163,24 @@ def verify_deployed(mc=None, hooks_root=None, settings_path=None):
                 reg_text = json.dumps(json.load(open(_ag_hooks, encoding="utf-8")), ensure_ascii=False)
             except Exception:
                 reg_text = ""
-        for _flag in ("--session-start", "--pre-invocation", "--post-tool-use", "--stop"):
-            if "antigravity_hook_adapter.py" not in reg_text or _flag not in reg_text:
-                miss_reg.append("hooks.json(%s)" % _flag)
-        if not os.path.isfile(_ag_skills):
-            miss_reg.append("skills.json(缺失)")
+        if mc:
+            import subprocess as _ag_sp
+            _ag_reg = os.path.join(PKG, "adapters", "antigravity", "hooks", "register_antigravity.py")
+            _ag_adapter = os.path.join(_cfg_root, "config", "hooks", "antigravity_hook_adapter.py")
+            try:
+                _ag_chk = _ag_sp.run(
+                    [sys.executable, _ag_reg, _cfg_root, mc, _ag_adapter, "check", sys.executable],
+                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+                if _ag_chk.returncode != 0:
+                    miss_reg.append("Antigravity 注册面读回失败: %s" % (_ag_chk.stdout + _ag_chk.stderr).strip()[-300:])
+            except Exception as _ag_e:
+                miss_reg.append("Antigravity 注册面检查器异常: %r" % _ag_e)
+        else:
+            for _flag in ("--session-start", "--pre-invocation", "--post-tool-use", "--stop"):
+                if "antigravity_hook_adapter.py" not in reg_text or _flag not in reg_text:
+                    miss_reg.append("hooks.json(%s)" % _flag)
+            if not os.path.isfile(_ag_skills):
+                miss_reg.append("skills.json(缺失)")
         cap_text = open(os.path.join(PKG, "adapters", _PLATFORM_ID, "capability.yaml"),
                         encoding="utf-8").read()
         entries = re.findall(
@@ -2194,12 +2342,29 @@ def verify_deployed(mc=None, hooks_root=None, settings_path=None):
             data = {}
     hooks = data.get("hooks", {}) if isinstance(data, dict) else {}
 
-    def registered(ev, base):
+    if _PLATFORM_ID == "qodercn":
+        _stop_live = [h for grp in (hooks.get("Stop") or []) if isinstance(grp, dict)
+                      for h in (grp.get("hooks") or []) if isinstance(h, dict)]
+        if len(_stop_live) != 1 or "stop_hook_aggregator.py" not in _stop_live[0].get("command", ""):
+            miss_reg.append("Stop 必须且只能注册 stop_hook_aggregator.py 一条")
+        elif _stop_live[0].get("timeout") != 90:
+            miss_reg.append("stop_hook_aggregator.py timeout 必须为 90")
+        _stop_registry = os.path.join(os.path.dirname(_st), "stop_hooks_registry.json")
+        try:
+            with open(_stop_registry, encoding="utf-8") as f:
+                _stop_items = json.load(f)
+            if not isinstance(_stop_items, list) or not _stop_items:
+                miss_reg.append("stop_hooks_registry.json 必须为非空 provider 列表")
+        except (OSError, ValueError):
+            miss_reg.append("stop_hooks_registry.json 缺失或不可解析")
+
+    def registered(ev, base, carrier=None):
+        needle = carrier or base
         for grp in hooks.get(ev, []) or []:
             if not isinstance(grp, dict):
                 continue
             for h in grp.get("hooks", []):
-                if isinstance(h, dict) and base in h.get("command", ""):
+                if isinstance(h, dict) and needle in h.get("command", ""):
                     return True
         return False
 
@@ -2267,7 +2432,7 @@ def verify_deployed(mc=None, hooks_root=None, settings_path=None):
                 continue
             if not any(b and os.path.isfile(os.path.join(b, _fn)) for b in _bases):
                 miss_file.append(_fn)
-            if _evn and not registered(_evn, _fn):
+            if _evn and not registered(_evn, _fn, _e.get("carrier") if isinstance(_e, dict) else None):
                 miss_reg.append(_fn)
             if not _evn:
                 # P08 假绿钩子根治（2026-10-19）：deliv 条目丢 event（_mini_yaml 降级/声明漂移）
@@ -2963,6 +3128,26 @@ def write_path_override(cfg_root=None, dry=False):
 """端系统文件的标准名单（step5 合成 / 落点解析 / 段 id 解析 共用单一真源）。"""
 
 
+def _resolve_profile_dir(cfg_root, glob_pat):
+    """宿主用户档子目录解析（`user-profile://` 形态专用·2026-11-29）。
+
+    glob 模式由端声明（capability `system_file_profile_glob`）——
+    ⛔ 本函数不含任何端名硬编码（端中立性·t7 判据继续适用）。
+    多候选取最近修改（宿主活跃档）；glob 声明缺失或零命中 ⇒ 回落 config_root
+    （旧版宿主四件仍在配置根/新机首装前=向后兼容）。"""
+    if not glob_pat:
+        return cfg_root
+    import glob as _glob
+    try:
+        cands = [c for c in _glob.glob(os.path.join(cfg_root, glob_pat))
+                 if os.path.isdir(c)]
+    except Exception:
+        cands = []
+    if not cands:
+        return cfg_root
+    return max(cands, key=os.path.getmtime)
+
+
 def system_file_targets(cfg_root, cap=None):
     """端系统文件落点解析：读 capability 的 `system_file_paths`，未声明的端回落配置根。
 
@@ -2979,6 +3164,10 @@ def system_file_targets(cfg_root, cap=None):
       · {"platform": …} = 平台原生载体（`platform://…`，按平台机制信任，无文件目标可写）
     形态解析（C29·2026-10-15）：`~/` 开头=绝对路径声明（expanduser·⛔不拼 config_root）；
     其余相对值=拼 config_root（扁平端向后兼容）。
+    第四形态（2026-11-29·WB 落点迁移修正）：`user-profile://` 前缀=宿主按用户 id 分档的
+    子目录——子目录 glob 模式由端声明（`system_file_profile_glob`·⛔解析器零端名硬编码，
+    端中立性由 test_system_file_targets::t7 继续钉死）；多候选取最近修改（宿主活跃档）；
+    声明缺失或零命中回落 config_root（旧版宿主/新机首装前=向后兼容）。
     端中立性：cap 为 None 或未声明 ⇒ 全部落配置根（**向后兼容**·扁平端行为不变）。
     ⛔ 本函数**不含任何端名特判**：端差异只经 capability 声明进入（见
     `system_file_paths`）。这是端中立性的机械保证——判据见
@@ -2994,6 +3183,11 @@ def system_file_targets(cfg_root, cap=None):
         rel = str(rel)
         if rel.startswith("platform://"):
             out[name] = {"platform": rel}    # 平台托管≠文件目标（verify 侧同口径判信任源）
+            continue
+        if rel.startswith("user-profile://"):
+            # 宿主用户档子目录（2026-11-29 WB 落点迁移修正·glob 经声明进入）
+            prof = _resolve_profile_dir(cfg_root, (cap or {}).get("system_file_profile_glob"))
+            out[name] = os.path.join(prof, rel[len("user-profile://"):])
             continue
         if "::" in rel:                      # 字段级目标：宿主文件 + 字段路径
             fpart, jpart = rel.split("::", 1)
@@ -3667,6 +3861,32 @@ def main():
     #   空目录=端侧 sucair/立场卡合法写入落点·⛔个人数据不入（P-2 投影边界）
     if not a.dry_run:
         os.makedirs(os.path.join(MC_PATH, "知识库"), exist_ok=True)
+        # 检索源骨架（2026-11-29 Trae CN 根治）：此前五目录只由豆包 adapter [5c/8] 建，
+        #   其它端只得到空的知识库根 ⇒ 用户把卡放进 AI学习库 都可能因目录不存在而落空，
+        #   search_kb 布局探测拿不到端用户态 ⇒ 0 候选「检索源不可达」。端中立，装完即有。
+        for _kb_sub in ("知识池", "读书笔记", "概念卡", "AI学习库", "蓝图索引卡"):
+            os.makedirs(os.path.join(MC_PATH, "知识库", _kb_sub), exist_ok=True)
+        os.makedirs(os.path.join(MC_PATH, "成长箱", "learnings"), exist_ok=True)
+        # 检索源落位件（2026-11-29 哑资产根治）：骨架只是空目录，端用户装完面对的是
+        #   「库在哪、卡怎么放、检索怎么跑」三问全无答案 ⇒ 与豆包 adapter [5c/8] 同形的
+        #   两件资产在此端中立落位（⛔ 此前只有豆包端有，其余 10 端装完是纯空壳）。
+        #   ① 放卡说明 → <MC>/知识库/README-往这里放卡.md（告知型资产·承 C0347 触点全覆盖）
+        #   ② 示例卡   → <MC>/知识库/AI学习库/立场卡#S000-…md（装完首次检索可当场见命中·
+        #      它自述要解决的正是「0 候选」与「引擎坏了」长得一样这件事）
+        # ⛔ 不覆盖用户既有同名件（用户可能改过/删过），与脚本中心老用户资产一律不动同例。
+        _kb_seed_src = os.path.join(PKG, "references", "知识联邦种子卡")
+        _kb_seed_readme = os.path.join(_kb_seed_src, "README-往这里放卡.md")
+        _kb_root_dst = os.path.join(MC_PATH, "知识库")
+        if os.path.isfile(_kb_seed_readme):
+            _kb_rd_dst = os.path.join(_kb_root_dst, "README-往这里放卡.md")
+            if not os.path.exists(_kb_rd_dst):
+                shutil.copy2(_kb_seed_readme, _kb_rd_dst)
+        for _seed_name in sorted(os.listdir(_kb_seed_src)) if os.path.isdir(_kb_seed_src) else []:
+            if _seed_name == "README-往这里放卡.md" or not _seed_name.endswith(".md"):
+                continue
+            _seed_dst = os.path.join(_kb_root_dst, "AI学习库", _seed_name)
+            if not os.path.exists(_seed_dst):
+                shutil.copy2(os.path.join(_kb_seed_src, _seed_name), _seed_dst)
     n_center = deploy_script_center(MC_PATH, a.dry_run)
     _sc_dst = os.path.join(MC_PATH, "脚本中心")
     _sc_landed = sum(len(fs) for _r, _d, fs in os.walk(_sc_dst)) if os.path.isdir(_sc_dst) else 0

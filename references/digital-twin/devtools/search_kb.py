@@ -371,7 +371,8 @@ if _LAYOUT_DIAG:
 #       否则幽灵树会被当成合法根选中，等于把病灶固化进机制。
 # 兼容：端用户态（脚本中心/知识联邦引擎 带 route_table）命中第一条，行为不变。
 _ENGINE_CANDIDATES = [
-    os.path.join(_MC, "脚本中心", "知识联邦引擎"),        # 端用户态（装包后引擎落点）
+    os.path.join(_MC, "脚本中心", "知识联邦引擎"),        # 作者态（脚本中心下）
+    os.path.join(_MC, "知识联邦引擎"),                    # 端用户态真落点（install_scripts 把 references/知识联邦引擎-min 落 <MC>/知识联邦引擎·2026-11-29 端装机实证补）
     os.path.join(_MC, "开发工具", "知识联邦引擎"),        # 作者态旧根·④批已退役（同上一条·观察窗后清零）
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "知识联邦引擎"),
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "知识联邦引擎"),

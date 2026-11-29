@@ -45,7 +45,7 @@ def main():
     # 病名与 install_script_center / k2 生成器同族：路径语义绑自身位置 ⇒ 搬家即漂移。
     # 改为绝对锚：与兄弟件 build_blind_eval.py 的 OUT_FILE 口径一致，且与盘上在存产物同址
     # （实测真件 = [记忆共享中心]/数字分身/steps/step2.8-blind-items.md·本行取数于 2026-10-14 find 结果）。
-    base.OUT_FILE = Path('[记忆共享中心]') / "数字分身" / "steps" / "step2.8-blind-items.md"
+    base.OUT_FILE = Path('~/个人AI档案') / "数字分身" / "steps" / "step2.8-blind-items.md"
     base.main()
 
     # post-fix header to step2.8 identity (main() hardcodes round-1 header)

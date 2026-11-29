@@ -238,10 +238,18 @@ def main() -> int:
                 miss.append("runtime_paths.json twin_slices 应指向 slices 子目录")
         except Exception:
             miss.append("runtime_paths.json 缺失或不可读")
-        raw_hooks = json.dumps(hooks_data, ensure_ascii=False)
-        for flag in ("--session-start", "--pre-invocation", "--post-tool-use", "--stop"):
-            if "antigravity_hook_adapter.py" not in raw_hooks or flag not in raw_hooks:
-                miss.append("hooks.json 缺 %s" % flag)
+        expected_events = {
+            "agy-session-start": ("SessionStart", "--session-start"),
+            "agy-pre-invocation": ("PreInvocation", "--pre-invocation"),
+            "agy-post-tool-use": ("PostToolUse", "--post-tool-use"),
+            "agy-stop-guard": ("Stop", "--stop"),
+        }
+        adapter_norm = adapter_path.replace("\\", "/")
+        for key, (event, flag) in expected_events.items():
+            group = hooks_data.get(key)
+            event_text = json.dumps(group.get(event, {}), ensure_ascii=False) if isinstance(group, dict) else ""
+            if adapter_norm not in event_text.replace("\\", "/") or flag not in event_text:
+                miss.append("hooks.json %s/%s 入口不一致" % (key, event))
         if not os.path.isfile(adapter_path):
             miss.append("适配器不存在: %s" % adapter_path)
         dirs = skills_data.get("directories") if isinstance(skills_data.get("directories"), list) else []

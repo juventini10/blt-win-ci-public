@@ -912,7 +912,7 @@ def check_placeholder_shape_hygiene(pkg: Path) -> list:
     双形态两强度（⛔一刀切会把存量变新阻塞）：
     ①双拼畸形（`~/` + 盘符，如 ~/C:/Users/...）→ 零容忍 FAIL：expanduser 对已含盘符路径
       原样拼接的必然产物，出现即坏。
-    ②模板 `[记忆共享中心]` 前缀行 → 棘轮 baseline：登记基线数，新增即红，⛔要求一次清零。
+    ②模板 `~/个人AI档案` 前缀行 → 棘轮 baseline：登记基线数，新增即红，⛔要求一次清零。
       baseline 下调只能人工跑 CLI（检查器自身不写，防"自己给自己发绿"）。
 
     判据绑定结构位置（2026-10-10 自纠）：首版全文扫把**注释里的病历描述**
@@ -921,7 +921,7 @@ def check_placeholder_shape_hygiene(pkg: Path) -> list:
     """
     issues = []
     dbl = re.compile(r"~/[A-Za-z]:[/\\]")
-    ph = "[记忆共享中心]"
+    ph = "~/个人AI档案"
     n_ph = 0
     for p in sorted(pkg.rglob("*")):
         if not p.is_file() or "__pycache__" in str(p):
@@ -977,7 +977,7 @@ def gen_exemptions(pkg: Path) -> int:
 
 def update_placeholder_baseline(pkg: Path) -> int:
     """棘轮基线唯一写点（人工 CLI 调用·检查器自身绝不写自己的基线）。"""
-    ph = "[记忆共享中心]"
+    ph = "~/个人AI档案"
     n = 0
     for p in pkg.rglob("*"):
         if p.is_file() and "__pycache__" not in str(p) and p.suffix in (

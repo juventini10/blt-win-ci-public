@@ -1,3 +1,10 @@
+### v4.20.1 — 2026-11-29（机检入口快路径＋C6 去重执行＋抗体极性根治）
+
+- **顶层帮助**：`scripts/run.sh` v1.6→v1.7，新增 `--help` 快路径，避免脚本家族体检误跑全闸并超时。
+- **C6 去重**：`scripts/growth_box_check.sh` v2.1→v2.2，收集阶段跳过 `infos=C6` 的重复抗体；`scripts/antibody_gate.py` v1.8.1→v1.8.2，`--run` 与 `--list` 共用同一去重序号，重复命令不再执行、不再重复计数。
+- **抗体极性**：隐藏文件计数探针改为真实包根且 `-ne 0`；`_interp_for`、`SLASH_FILL_EXT` 两条正断言改为 `! grep -q`，统一为 exit 0=坑仍在。
+- **版本**：SKILL.md 4.20.0→4.20.1；本条为脚本修复与记账同步。
+
 ### v4.20.0 补丁 — 2026-11-27（发布门禁两类编译/字节缺陷·Qoder Desktop）
 
 - **shell 字节边界**：`growth_chain.sh` 自测末棒提示中的 `$last）` 改为 `${last}）`，消除 bash 3.2/PEP538 下变量名吞全角字符的风险；`--self-test` 9 棒通过。

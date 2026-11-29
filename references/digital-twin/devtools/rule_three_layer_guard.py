@@ -68,6 +68,17 @@ import os
 import re
 import sys
 
+
+def _script_center_root():
+    d = os.path.dirname(os.path.realpath(__file__))
+    while d != os.path.dirname(d):
+        if os.path.basename(d) == "脚本中心":
+            return d
+        d = os.path.dirname(d)
+    return _SCROOT
+
+
+_SC_ROOT = _script_center_root()
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rule_triggers_loader import load_triggers, extract_tielu_index_ids
 
@@ -105,7 +116,7 @@ ZCODE_CFG_DIR = os.path.join(HOME, ".zcode")
 MINIMAX_CFG_DIR = os.path.join(HOME, ".minimax")
 # Qoder Desktop 端（第 22 端·2026-11-17 接入巡检面）：本端注入通道形态与上述四端皆不同——
 # 常驻层 = ~/.qoder/rules/*.md(alwaysApply 真文件)，调度层 = ~/.qoder/AGENTS.md（导航仪），
-# 触发层 = ~/.qoder/settings.json 的 UserPromptSubmit 名册（rule_fragment_inject 实挂与否）。
+# 触发层 = ~/.qoder/settings.json 的 UserPromptSubmit 名册（rule_fragment_inject 直挂或 qoderdesktop UPS 聚合器承载）。
 # ⇒ 本端判据不能套 WB 系文字锚（实测 AGENTS.md 对「触发句/D4/铁律骨架/三层触发链/加载时机」
 #   命中数全 =0，照搬＝结构性假红·与 ①治过的 name[:4] 假阳性同族）。
 QODER_CFG_DIR = os.path.join(HOME, ".qoder")
@@ -247,15 +258,45 @@ def _iter_json_strings(obj):
             yield from _iter_json_strings(_v)
 
 
+def _qoder_ups_rule_fragment(command):
+    """从 Qoder Desktop 的 UPS 聚合器命令派生 rule_fragment 承载证据。"""
+    _m = re.search(r"([^\s'\";|&]*ups_aggregator\.py)", command)
+    if not _m:
+        return False, "UPS 聚合器路径不可解析"
+    _agg = os.path.expanduser(_m.group(1))
+    if not os.path.isfile(_agg):
+        return False, f"UPS 聚合器脚本不存在={_agg}"
+    try:
+        _text = read(_agg)
+        _block = re.search(r"QODERDESKTOP_PROVIDERS\s*=\s*\[(.*?)\n\]", _text, re.S)
+        if not _block:
+            return False, "UPS 聚合器缺 QODERDESKTOP_PROVIDERS 注册块"
+        _body = _block.group(1)
+        _fm = re.search(r"\(\s*[\"']rule_fragment[\"']\s*,\s*[\"']([^\"']+)[\"']", _body)
+        if not _fm:
+            return False, "UPS qoderdesktop profile 未注册 rule_fragment provider"
+        _raw_provider = _fm.group(1)
+        if "[记忆共享中心]" in _raw_provider:
+            _raw_provider = _raw_provider.replace(
+                "[记忆共享中心]", os.path.expanduser("[记忆共享中心]"))
+        _provider = os.path.expanduser(_raw_provider)
+        if not os.path.exists(_provider):
+            return False, f"UPS rule_fragment provider 脚本不存在={_provider}"
+        return True, "UPS qoderdesktop profile 含 rule_fragment 且脚本在场"
+    except Exception as _e:
+        return False, f"UPS 聚合器注册块解析失败({type(_e).__name__})"
+
+
 def _qoder_wire(agents_text):
     """Qoder Desktop 端接线判据（端型不同·判据不同）。返回结果串，含「正确」=绿。
 
     两腿（均从被检对象自身派生，⛔不复制规则文本）：
       1. AGENTS.md 有「记忆注入路由」段——本端导航仪的调度层真实形态（= WB「触发句」的同物异名）
-      2. settings.json UserPromptSubmit 名册含 rule_fragment_inject，且名册里那条路径真存在
-         （第二腿治「死链名册=假闭环」：名册写了但脚本没了，注入照样不发生，光查名册会误绿）
+      2. settings.json UserPromptSubmit 名册直挂 rule_fragment_inject，或由 qoderdesktop UPS 聚合器
+         profile 承载 rule_fragment；两种形态都验脚本真存在，治「死链名册=假闭环」。
     """
     problems = []
+    aggregated = False
     if "记忆注入路由" not in agents_text:
         problems.append("导航仪 AGENTS.md 缺「记忆注入路由」段→该读没读门禁未布线")
     if not os.path.exists(QODER_SETTINGS_PATH):
@@ -269,15 +310,23 @@ def _qoder_wire(agents_text):
         hit = [s for s in roster if "rule_fragment_inject" in s]
         if not roster:
             pass
-        elif not hit:
-            problems.append("settings.json 名册无 rule_fragment_inject→触发预注入未挂")
-        else:
+        elif hit:
             _m = re.search(r"([^\s'\";|&]*rule_fragment_inject\.py)", hit[0])
             _p = os.path.expanduser(_m.group(1)) if _m else ""
             if not _p or not os.path.exists(_p):
                 problems.append(f"名册指向的 rule_fragment_inject.py 不存在（死链名册={_p or '路径不可解析'}）")
+        else:
+            _ups = [s for s in roster if "ups_aggregator.py" in s and "--profile qoderdesktop" in s]
+            if not _ups:
+                problems.append("settings.json 名册无 rule_fragment_inject/qoderdesktop UPS 聚合器→触发预注入未挂")
+            else:
+                aggregated, _why = _qoder_ups_rule_fragment(_ups[0])
+                if not aggregated:
+                    problems.append(_why)
     if problems:
         return "Qoder Desktop端 " + "；".join(problems)
+    if aggregated:
+        return "Qoder Desktop端 布线正确（AGENTS.md 注入路由 + settings.json qoderdesktop UPS 聚合器承载 rule_fragment 且脚本在场）"
     return "Qoder Desktop端 布线正确（AGENTS.md 注入路由 + settings.json 名册含 rule_fragment_inject 且脚本在场）"
 
 
@@ -315,7 +364,7 @@ def d4_static():
     MiniMax Code 端标记=「触发句」（本端 AGENTS.md 已补 D4 触发句段·2026-10-25·同 ZCode 形态）
     （落 AGENTS.md——ZCode 实测 MEMORY.md 不注入，唯一常驻通道=AGENTS.md，2026-09-12 接入）。
     豆包端无钩子（rule_fragment_inject 不可复刻），静态布线检查为机制在场兜底，warn-only 不阻断。
-    Qoder Desktop 端走端型判据 `_qoder_wire`（AGENTS.md 注入路由段 + settings.json 名册腿·2026-11-17 接入）
+    Qoder Desktop 端走端型判据 `_qoder_wire`（AGENTS.md 注入路由段 + settings.json 直挂或 qoderdesktop UPS 聚合器 profile 承载腿·2026-11-28 拓扑补认）
     Antigravity 端走端型判据 `_agy_wire`（GEMINI.md 规则详情指针 + hooks.json PreInvocation 名册腿·2026-11-26 接入）
     ——本端通道是 rules/*.md(always_on/model_decision)+hooks 名册，无 WB 系触发句字样，套通用文字锚＝假红。
 
@@ -717,6 +766,26 @@ def self_test():
         with open(_qoder_settings_dead, "w", encoding="utf-8") as _f:
             json.dump({"hooks": {"UserPromptSubmit": [{"hooks": [
                 {"type": "command", "command": "python3 " + os.path.join(_absent, "rule_fragment_inject.py")}]}]}}, _f)
+        # Qoder Desktop UPS 聚合器承载夹具：profile 注册块是真源，⛔不靠 settings 字面名假绿。
+        _qoder_agg_py = os.path.join(_cfg, "ups_aggregator.py")
+        with open(_qoder_agg_py, "w", encoding="utf-8") as _f:
+            _f.write("QODERDESKTOP_PROVIDERS = [\n"
+                     f"    (\"rule_fragment\", {_qoder_frag_py!r}, 10, 20),\n"
+                     "]\n")
+        _qoder_settings_agg = os.path.join(_cfg, "qoder_settings_agg.json")
+        with open(_qoder_settings_agg, "w", encoding="utf-8") as _f:
+            json.dump({"hooks": {"UserPromptSubmit": [{"hooks": [
+                {"type": "command", "command": "python3 " + _qoder_agg_py +
+                 " UserPromptSubmit --profile qoderdesktop --hook-protocol=text"}]}]}}, _f)
+        _qoder_agg_missing_py = os.path.join(_cfg, "agg_missing", "ups_aggregator.py")
+        os.makedirs(os.path.dirname(_qoder_agg_missing_py), exist_ok=True)
+        with open(_qoder_agg_missing_py, "w", encoding="utf-8") as _f:
+            _f.write("QODERDESKTOP_PROVIDERS = [\n    (\"kb_inject\", \"kb.py\", 10, 20),\n]\n")
+        _qoder_settings_agg_missing = os.path.join(_cfg, "qoder_settings_agg_missing.json")
+        with open(_qoder_settings_agg_missing, "w", encoding="utf-8") as _f:
+            json.dump({"hooks": {"UserPromptSubmit": [{"hooks": [
+                {"type": "command", "command": "python3 " + _qoder_agg_missing_py +
+                 " UserPromptSubmit --profile qoderdesktop --hook-protocol=text"}]}]}}, _f)
 
         # Antigravity 端接线夹具（2026-11-26 接入）
         _agy_wired_md = os.path.join(_cfg, "agy_GEMINI.md")
@@ -811,6 +880,26 @@ def self_test():
         except Exception:
             ck("T6e 本端名册死链⇒仍报红(ok=False)", False)
             ck("T6e 报红文案含「死链名册」", False)
+        # ⑥ Qoder Desktop UPS 聚合器承载：直挂名册已收拢，profile 注册块含 provider 才判绿。
+        try:
+            _r = _t6_run((_cfg,) * 6, (_wired, _wired, _wired, _wired, _qoder_wired_md, _agy_wired_md),
+                         qoder_settings=_qoder_settings_agg, agy_hooks=_agy_hooks)
+            _d4 = _r.get("d4_static", {})
+            ck("T6f Qoder UPS 聚合器承载 rule_fragment⇒判绿(ok=True)", _d4.get("ok") is True)
+            ck("T6f 绿文案明确 UPS 聚合器承载", "UPS 聚合器承载 rule_fragment" in _d4.get("msg", ""))
+        except Exception:
+            ck("T6f Qoder UPS 聚合器承载 rule_fragment⇒判绿(ok=True)", False)
+            ck("T6f 绿文案明确 UPS 聚合器承载", False)
+        # ⑦ 负例：聚合器在名册但 profile 没注册 rule_fragment ⇒ 仍须报红，防「见聚合器就假绿」。
+        try:
+            _r = _t6_run((_cfg,) * 6, (_wired, _wired, _wired, _wired, _qoder_wired_md, _agy_wired_md),
+                         qoder_settings=_qoder_settings_agg_missing, agy_hooks=_agy_hooks)
+            _d4 = _r.get("d4_static", {})
+            ck("T6g UPS profile 缺 rule_fragment⇒仍报红(ok=False)", _d4.get("ok") is False)
+            ck("T6g 报红文案指名缺 provider", "未注册 rule_fragment provider" in _d4.get("msg", ""))
+        except Exception:
+            ck("T6g UPS profile 缺 rule_fragment⇒仍报红(ok=False)", False)
+            ck("T6g 报红文案指名缺 provider", False)
 
         # T4 崩溃回归：drift 非空（承 T5b 场景 max_drift=True）+ --deliver → 不得 TypeError + 告警送达
         delivered.clear()
@@ -931,6 +1020,7 @@ def main():
             "d6_coverage": {"ok": d6_ok, "msg": d6_msg},
             "d8_dual_surface": {"ok": d8_ok, "msg": d8_msg},
             "d7_dual_name": {"ok": d7_ok, "msg": d7_msg},
+            "d9_h6_cardline": {"ok": None, "msg": "已退役（LRN-20261129-03·契约§2.4/呈现格式禁拦律）"},
         })
     else:
         print("记忆规则三层一致性巡检：")
@@ -990,7 +1080,7 @@ def main():
     # 送达律（2026-09-05·--deliver 仅本端 Stop 挂载启用）：漂移不只在 stdout 印一遍就算完——
     # 本端 Stop 的 stdout 不回灌模型，warn-only 等于没人听见（实证：三层 19≠22 红了 19 天）。
     if "--deliver" in sys.argv:
-        sys.path.insert(0, os.path.join(os.path.expanduser("~"), "脚本中心"))  # v2.1.4 同族回正(hook_mode腿)
+        sys.path.insert(0, _SC_ROOT)
         try:
             import hook_protocol as _hp
         except Exception:

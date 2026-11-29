@@ -30,11 +30,17 @@
 #   R2 HEAD had version + new content drops the line -> block (no silent identity erasure)
 set -uo pipefail
 fail=0
-norm() { sed -E 's/^version:[[:space:]]*//; s/["'"'"']?[[:space:]]*$//'; }
+# norm：剥 `version:` 前缀 + 两侧引号 + 尾空白
+#   2026-11-29 修：原式 s/["']?[[:space:]]*$/ 只匹配末尾可选引号 ⇒ 带引号的
+#   `version: "1.2.15"` 剥成 `"1.2.15`（开引号残留）⇒ 与 CHANGELOG 顶条
+#   `1.2.15` 永不相等 ⇒ R1 恒不触发（牙被静默磨平）。R5 复用本函数，一并根治。
+norm() { sed -E 's/^version:[[:space:]]*//; s/^["'"'"']//; s/["'"'"'][[:space:]]*$//; s/[[:space:]]+$//'; }
 # duplist <rev-spec> -- changelog entry versions occurring >1 in that blob, as "v=count"
+#   形态覆盖（2026-11-29 扩）：`^- v1.2.3`（规范类顶格形态）｜`^### v1.2.3`（Skill 类标题形态）
+#   原正则只认顶格 `- v` ⇒ Skill 的 `### v` 形态完全未进检测面（good-good-study 撞号实证）
 duplist() {
-  git show "$1" 2>/dev/null | grep -E '^- v[0-9]+([.][0-9]+)+[（( ]' \
-    | sed -E 's/^- (v[0-9]+([.][0-9]+)+).*/\1/' | sort | uniq -c | awk '$1>1{print $2"="$1}'
+  git show "$1" 2>/dev/null | grep -E '^(### |#### |- )v[0-9]+([.][0-9]+)+[（( ]' \
+    | sed -E 's/^(### |#### |- )(v[0-9]+([.][0-9]+)+).*/\2/' | sort | uniq -c | awk '$1>1{print $2"="$1}'
 }
 while IFS= read -r f; do
   case "$f" in *.md) ;; *) continue ;; esac
@@ -99,5 +105,68 @@ EOF
     echo "[version_truth] 预存(非本轮引入·不拦): $f already carries duplicate entry versions:$pre in HEAD -- 归位归原登记端，⛔不记在本次提交头上"
   fi
 done < <(git -c core.quotepath=false diff --cached --name-only --diff-filter=ACM -- '*.md')
+
+# ── R5（2026-11-29 立）：CHANGELOG 顶条版本 > frontmatter 版本 ⇒ 账实漂移 ──
+#   病根（good-good-study 实证）：版本号寄居 SKILL.md frontmatter，而版本变更可能只发生在
+#   references/ 附件里（§六 step5 / §10.2-4 / §10.4 等）⇒ 抬了 CHANGELOG 段却漏抬 frontmatter。
+#   R1 判的是「本体内容变不抬版本」（单文件 staged vs HEAD），覆盖不到「只改附件」这一形态。
+#   ⇒ 本腿跨文件对账：<Skill>/SKILL.md 的 version  vs  <Skill>/references/CHANGELOG.md 顶条。
+#   方向律：偏红不偏绿——漂移可见；⛔不因"CHANGELOG 更高=只是附加说明"而放行。
+#   范围：技能配置/*/SKILL.md（随包 Skill 一律有 references/CHANGELOG.md）。
+_r5_fail=0
+# 仓根自定位（守卫 cwd=脚本中心/守卫 ⇒ 相对路径 find 技能配置 空转 ⇒ R5 静默失效·实证 2026-11-29）
+# 口径改造（2026-11-29·条文47 声明驱动 + 包内形态域）：
+#   ⛔原式用「作者侧家目录路径」做 fallback = 硬编码作者路径 ⇒ ①包内 personal_path 门禁报红
+#     （包内不得含作者侧路径字面量）②端用户机上回落成**错误的家目录**⇒ R5 扫错根静默空转。
+#   ✅改声明驱动：根唯一来源 = runtime_paths.py 的 archive_root 声明
+#     （包内脚本同范式·如 watch_control_loop.sh·判据源=条文47）。
+#   ⚠️形态域互覆（#C0442）：runtime_paths.py 在两落点**相对位置不同**——
+#     作者机=脚本中心/守卫/ → ../runtime_paths.py（脚本中心/runtime_paths.py）
+#     包内=references/scripts/ → ./runtime_paths.py（references/scripts/runtime_paths.py）
+#     ⛔只写一种相对路径 ⇒ 另一形态落空⇒读不到声明⇒显形退出（本件不静默空转·但功能失效）。
+#     修：两候选依次探测，取先命中者。
+#   ⛔不回落默认值：runtime_paths 读不到声明即显形退出（回落=静默空转·包内 runtime_paths 亦同此纪律）。
+#   Skill 根做**双形态探测**：作者机=技能配置/ ·包内=references/skills/（形态域互覆·#C0442）。
+_r5_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+_r5_rt=""
+for _r5_cand in "$_r5_dir/../runtime_paths.py" "$_r5_dir/runtime_paths.py"; do
+  if [ -f "$_r5_cand" ]; then _r5_rt="$_r5_cand"; break; fi
+done
+_repo_root=""
+if [ -n "$_r5_rt" ]; then
+  _repo_root=$(python3 "$_r5_rt" get archive_root 2>/dev/null)
+fi
+if [ -z "$_repo_root" ] || [ ! -d "$_repo_root" ]; then
+  echo "❌ version_truth_guard: 读不到 runtime_paths archive_root 声明（R5 判据域不可确定）" >&2
+  echo "   ⇒ 作者机先跑 脚本中心/runtime_paths.py build / 端用户机跑安装器（条文47）" >&2
+  _r5_fail=1
+  _repo_root=""
+fi
+_r5_skill_roots=""
+if [ -n "$_repo_root" ]; then
+  for _r in "$_repo_root/技能配置" "$_repo_root/references/skills"; do
+    [ -d "$_r" ] && _r5_skill_roots="$_r5_skill_roots $_r"
+  done
+fi
+for _r5_root in $_r5_skill_roots; do
+while IFS= read -r _sk; do
+  [ -f "$_sk" ] || continue
+  _fm=$(grep -m1 -E '^version:' "$_sk" | norm || true)
+  [ -n "$_fm" ] || continue
+  _cl="$(dirname "$_sk")/references/CHANGELOG.md"
+  [ -f "$_cl" ] || continue
+  _top=$(grep -m1 -E '^#{2,4}[[:space:]]*v?[0-9]+\.[0-9]+\.[0-9]+' "$_cl" \
+         | sed -E 's/^#{2,4}[[:space:]]*v?([0-9]+\.[0-9]+\.[0-9]+).*/\1/' || true)
+  [ -n "$_top" ] || continue
+  # 语义化比较：段号.小号.补丁号 逐段比大小
+  _hi=$(printf '%s\n%s\n' "$_fm" "$_top" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
+  if [ "$_hi" = "$_top" ] && [ "$_top" != "$_fm" ]; then
+    echo "[version_truth] BLOCK: $(dirname "$_sk") CHANGELOG 顶条版本 $_top 高于 SKILL.md frontmatter $_fm -- 只改 references 附件也须抬 frontmatter（版本号住在 frontmatter，账实必须双面一致）"
+    _r5_fail=1
+  fi
+done < <(find "$_r5_root" -maxdepth 2 -name SKILL.md 2>/dev/null | sort)
+done
+[ "$_r5_fail" -eq 0 ] || fail=1
+
 if [ "$fail" -eq 0 ]; then echo "OK version_truth_guard passed"; fi
 exit $fail

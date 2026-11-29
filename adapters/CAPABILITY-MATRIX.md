@@ -47,7 +47,7 @@
 | Hermes | ✅ | 16 | 13 | `~/.hermes` |
 | LobsterAI | ✅ | 9 | 9 | `~/Library/Application Support/LobsterAI/openclaw/state` |
 | MiniMax Code | ✅ | 9 | 9 | `~/.minimax` |
-| Qoder CN | ✅ | 8 | 8 | `~/.qoder-cn` |
+| Qoder CN | ✅ | 9 | 8 | `~/.qoder-cn` |
 | Qoder Desktop | ✅ | 9 | 9 | `~/.qoder` |
 | qwen | 🔴 **无**（未适配/未测） | 0 | 0 | `—` |
 | teleagent | 🔴 **无**（未适配/未测） | 0 | 0 | `—` |
