@@ -62,6 +62,7 @@
 ## 钩子与能力面（本端形态）
 
 - **注册面** = `~/.qoder/settings.json` 的 `hooks` 键，由 `setup.sh` [6/7] 经 `hooks/register_hooks.py` **单点写入**（安装器 ③ 按 `hooks_registration: setup` 跳过——防双写）。名单唯一数据源 = `adapters/qoderdesktop/capability.yaml` 的 `hooks_surface.delivered`。
+- **UserPromptSubmit 单入口**：只挂 `ups_aggregator.py`，6 个 provider 在聚合器内部编排；⛔不得把 provider 逐件直挂回 settings.json。
 - **三层口径不得混用**：声明面（文档名册）≠ 注册面（settings.json）≠ 派发面（探针实测）。装机回执以注册面读回验证为准。
 - **生效条件**：`settings.json` hooks 按会话装载 ⇒ 改动后需**重启 Qoder Desktop**。
 - **端事件腿带参数**（`--src qoderdesktop` / `KB_HOST=qoder` / `DOENGLINGZ_CONFIG_DIR` 等）⇒ 缺参数=分身台账/宿主识别串端，属红线缺陷。

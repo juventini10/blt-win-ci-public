@@ -1,4 +1,4 @@
-# 🏮 布洛陀 2.2.15 — 多平台安装入口（12 端适配层·LobsterAI 适配收尾中·能力矩阵驱动）
+# 🏮 布洛陀 2.2.33 — 多平台安装入口（12 端适配层·LobsterAI 适配收尾中·能力矩阵驱动）
 
 > 🔴 本文件是本安装包的**宪法级入口文件**。不是建议，是硬约束。不可跳过。  
 > 🔴 所有安装流程从这里开始。不管用户怎么说，第一个读的文件必须是这里。
@@ -17,7 +17,7 @@
 > 🔴 任何安装/升级/体检动作之前，先确认拿到的是全包。半包（网盘断点/漏文件夹/选择性下载）导致的"组件不存在"类报错，**不是包缺陷，是接收缺陷**——不先验完整性就排查=方向性浪费（2026-10-09 外部 S0 体检在五组件齐全的发版包上误报"均不存在"，实证）。
 
 1. **zip 渠道收到 `.sha256`** → 解压前先校验：`shasum -a 256 -c 布洛陀-全平台安装包-V<版本>.zip.sha256`（Windows PowerShell：`Get-FileHash -Algorithm SHA256 <zip>` 对比文本）。不过=传输损坏/不完整，重传重下，⛔不进安装。
-2. **散文件/clone 渠道** → 跑 `bash verify.sh`（Windows `powershell -File verify.ps1`）；或最快一层目测：`references/` 下应含 **skills / digital-twin / templates / hooks / scripts / 知识联邦引擎-min / 记忆琥珀 / 成就系统** 等目录。缺 `知识联邦引擎-min` / `templates` / `记忆琥珀` / `成就系统` 任一 = 典型半包形态（`知识联邦引擎-min` 是包内交付件，非发布者工具）（中文目录最容易在网盘批量下载中丢失），⛔不进安装，先补全。
+2. **散文件/clone 渠道** → 跑 `bash verify.sh`（Windows `powershell -File verify.ps1`）；或最快一层目测：`references/` 下应含 **skills / digital-twin / templates / hooks / scripts / 知识联邦引擎-min / 知识联邦种子卡 / 记忆琥珀 / 成就系统** 等目录。缺 `知识联邦引擎-min` / `知识联邦种子卡` / `templates` / `记忆琥珀` / `成就系统` 任一 = 典型半包形态（`知识联邦引擎-min` 是包内交付件，非发布者工具；`知识联邦种子卡` 是装完即可检索的示例卡与放卡说明）（中文目录最容易在网盘批量下载中丢失），⛔不进安装，先补全。
 3. 校验通过 → 继续 Step -1。校验失败 → 停下告知发布者"sha256 不符/缺 XX 目录"，附缺项清单。
 
 > 解压提示：本包 zip 内条目全部带 UTF-8 名称标记。Windows 10/11 自带解压、Bandizip、macOS 归档工具均正常；Windows 7 及老版 WinRAR 可能出现中文目录名乱码，换 Bandizip 即可。
@@ -48,14 +48,14 @@
 | 用户说的                 | Skill 目录                                  |
 | -------------------- | ----------------------------------------- |
 | 每日伙伴 / daily-buddy   | `references/skills/daily-buddy/`          |
-| 三明智 / triwich / 三明治  | `references/skills/triwich/`              |
+| 三明智 / triwich / 三明治   | `references/skills/triwich/`              |
 | 反方向的钟 / clock-loop   | `references/skills/clock-loop/`           |
-| 成长箱 / growth-box     | `references/skills/growth-box/`           |
-| 唤醒记忆 / awaken-memory | `references/skills/awaken-memory-system/` |
-| 读书助手 / sucair / 素裁   | `references/skills/sucair/`               |
+| 成长箱 / growth-box   | `references/skills/growth-box/`           |
+| 唤醒记忆系统 / awaken-memory-system | `references/skills/awaken-memory-system/` |
+| 素裁 / sucair   | `references/skills/sucair/`               |
 | 系统日志 / system-logger | `references/skills/system-logger/`        |
 | 迁理之外 / meta-aletheia | `references/skills/meta-aletheia/`        |
-| Shall We Talk / SWT  | `references/skills/shall-we-talk/`        |
+| Shall We Talk / SWT   | `references/skills/shall-we-talk/`        |
 | 好好学习 / good-good-study | `references/skills/good-good-study/`    |
 
 ---
@@ -104,8 +104,9 @@
 5. **支持的端（亮牌）**：⛔以下按纯文本行转述，不转成表格（部分端聊天框不渲染表格，竖线会露出生肉）。数字=装完后该端机器上实际生效的件数（装机自检输出对账，⛔话术不手改数）：
    · 🟡 WorkBuddy：系统文件四件+40 个自动值守钩子全自动；第 5 件「自定义指令」在设置框里，**你粘贴保存 1 步**（平台机制如此：装机器给文件，给不了你的设置框）
    · 🟢 Qoder CN：5 个系统文件 + 常驻注入面 + 5 类事件钩子
-   · 🟢 Qoder Desktop：5 个系统文件 + rules/ 常驻 + 6 类事件钩子（23 条命令）
+   · 🟢 Qoder Desktop：5 个系统文件 + rules/ 常驻 + 4 类事件钩子（20 条命令；作者机另含 2 个权限探针，共 6 类 22 条）
    · 🟢 Trae CN（原 Trae Work 已合并为单端）：5 个系统文件 + 6 类事件钩子（25 个功能件，装完自检 25/25）
+   · 🟢 MiniMax Code：系统文件三合一（AGENTS.md + user.md + MEMORY.md）+ 3 类事件钩子（20 条命令·Stop 8 条走 JSON 契约适配器 + 2 条 TSL 直挂 + SessionStart 4）
    · 🟢 ZCode：系统文件五份内容合并进 AGENTS.md 承载 + 7 类事件钩子
    · 🟢 Hermes：系统文件五份内容落位（IDENTITY 并入品格文件）+ 18 个插件
    · 🟢 Antigravity：GEMINI.md + 六件规则 + hooks.json/skills.json + 4 组统一适配器
@@ -117,55 +118,69 @@
 
    > ⛔ 以下两行为 AI 执行注记，不进用户屏：① 各端件数以装机回执/`--list` 自报为准，话术不手改数（40=ROSTER 实盘数，旧文 19 已于 2026-10-17 F2 根治对齐）；② Trae Work 端已退役（2026-10-25 裁决 A：新增 traecn + traework 退役），用户面亮牌由 Trae CN 单端承接，⛔勿按旧注记恢复 Trae Work 亮牌。
 
-6. **本次更新给你带来了什么（新老用户同播 · 本版 2.2.15）**：老用户读作"更新了什么"，新用户读作"要装上的新东西"。
-   【Antigravity】
-   · 新增 Google Antigravity 适配：GEMINI.md、六件规则、hooks.json/skills.json 和数字分身一次装好；Windows 主链已接入 PowerShell 安装脚本
-   · 规则统一使用 Antigravity 的 trigger 语法，禁止误写 alwaysApply；首装、重复安装和非法规则都有校验
-   【知识联邦引擎】
-   · 两个模型，两个岗位：**Large 压缩版管检索**——问知识时用最聪明的大模型，压缩过所以普通笔记本也跑得动；**Base 管碰撞**——知识卡里互相打架的观点由它扫出来提示你合并，快且省内存、质量不降
-   · 推荐都装上（两个岗都满）：检索有大模型、碰撞有 Base，各站各的岗；只装一个也能用，系统会如实告诉你哪一岗停摆
-   · 装不上自动回滚；一个都不装也有记录和文字检索，只是语义检索和概念碰撞不可用——随时可补装，检索永不断粮
-   · 检索随包件补齐，那个更聪明的检索法在 Windows 上不再悄悄失灵
-   · 空向量库不再误报“语义就绪”；状态会同时检查模型、向量文件和实际向量数
-   · 新增非空卡池真检索验收：文字检索和语义检索分别验证，降级时不会冒充成功
-   【三明智】
-   · 史诗级加强：分析结论第一次有了明确的、可量化的质量标准
-   · 引入"认知四象限"：每份结论自动交代这轮认知落在哪一格——已知已知／已知未知／未知已知／未知未知，认知盲区第一次从"没人提"变成"摆在台面上"
-   · 引入"证据档位"：每条承重依据定档——推测级／佐证级／实证级，整份结论按最弱的那根柱子定档，弱证据再也冒充不了硬结论
-   · 新增缺料闸：关键证据不够时，结论自动变成"补上什么源才成立"的诚实形态，"听起来有道理"从源头掐灭
-   【反方向的钟】
-   · 新增系统体检：说"指令审计"，系统把你的常驻指令和资产挨个盘点，专查四类隐患——指令互相打架、触发面过宽、依赖已失效的工具、说着的还是旧事实
-   · 查完给"保留／精简／核实／弃用"建议，删改权全在你
-   【读书助手】
-   · 你自己的读书库里，每份精华摘要都带书名；找书复习时不再对着一堆同名文件猜
-   【每日伙伴】
-   · 日记位置不用手动改：安装自动定位你的笔记库，日记和成就跟着库走；晚上复盘抽卡与其他端互通，不重复不漏抽
-   · Windows 新增修复：日记目录路径被拼成两段重复的错误已根治
-   【唤醒记忆】
-   · 自动巡检双端上线：Windows 用户第一次拥有、Mac 新用户也是第一次拥有；巡检状态分"未注册／已注册无记录／正常趋势"如实分说，不再一句"日志不可用"糊弄人
-   【其余 Skill】
-   · 同步有更新（稳定性与准确性优化，无需你操作）
-   【成长箱】
-   · 修复链脚本和统计写回的两处跨平台问题，Windows 不再因变量边界或转义告警中断
-   【反方向的钟】
-   · 发布检查新增逐文件内容核对：版本号相同但文件被换掉也能发现；待复核积压已清零
+6. **本次更新给你带来了什么（新老用户同播 · 本版 2.2.33）**：老用户读作"更新了什么"，新用户读作"要装上的新东西"。
+
+   上次 GitHub 发布是 2.2.10（2026-10-23），到这一版过了 23 个版本。下面是这段时间的变化。
+
+   【新增 Antigravity 适配】
+   · 新增 Google Antigravity 支持：规则、自动触发和数字分身一次装好，Mac 和 Windows 都能用。
+
+   【知识检索，装完就能用】
+   · 安装时自动建好知识库，并放一张示例卡，第一次就能试搜。
+   · 缺文件、空库、模型没装会分别提示，不再都报“引擎不可达”。
+   · 检索入口随包安装，装在哪个路径都能自己找回来。
+   · 不装模型也能先用文字检索，之后随时补装。
+
+   【回复更稳定】
+   · 同一件事只开场一次，工具调用前不重复。
+   · 系统告警不再被当成新任务重来。
+   · 引用的知识卡会标出来源，方便回查。
+   · 结尾顺序统一，不再混入杂块。
+
+   【三明智 triwich】4.12.5 → 4.12.38
+   · 长分析不再误判超时，结论格式统一。
+
+   【系统日志 system-logger】3.17.9 → 3.20.2
+   · 查询不再误触发写入，同时写日志时丢记录会自动恢复。
+
+   【每日伙伴 daily-buddy】3.51.12 → 3.56.1
+   · 缺日记会提醒，周报命名和进度显示统一。
+
+   【反方向的钟 clock-loop】4.19.10 → 4.23.3
+   · 体检报告直接给结论、风险和下一步。
+
+   【成长箱 growth-box】4.12.15 → 4.20.1
+   · 能自动决定的事不再挂成待办。
+
+   【好好学习 good-good-study】1.1.18 → 1.2.19
+   · 相似卡片可合并，合并前先备份，融错了能撤回。
+
+   【唤醒记忆系统 awaken-memory-system】8.4.0 → 8.5.5
+   · 蒸馏到期会提醒，不再静默漏报。
+
+   【素裁 sucair】4.15.5 → 4.20.1
+   · 重复卡片会被拦下，不反复入库。
+
+   【Shall We Talk】1.6.2 → 1.7.9
+   · 凌晨不再开新问题，日记没封口时不会把片段当事实。
+
+   【迁理之外 meta-aletheia】3.6.0 → 3.11.1
+   · 结论带手册出处，方便回查。
+
    【数字分身】
-   · 自动上岗（默认）与安静模式照常：你复盘、记录、分析时他自己进入干活状态；想让他歇一句话，想召回来明说"启动童灵"，开关随你
-   · 月度蒸馏新增"系统体检"，凑齐五件事：系统日志蒸馏、日记月报、成长箱蒸馏、统一蒸馏管道、系统体检——每月初自动列好待做清单，说一声"启动童灵，做月度蒸馏"，分身按单逐项推进；Mac 和 Windows 装完都有
-   · 分身同步状态修好：开机自检里的分身同步不再永远显示"未启用"，第一轮就如实报哪个工具最新、哪个停在旧版
-   【装得更省心】
-   · 升级会保护你手工改过的规则文件：检出改动就保留你的版本、附差异说明，不再静默覆盖
-   · Windows 安装全链路根治：命令一律由 AI 代跑不甩给你，双击"安装兜底.bat"一键自救，写盘前有探测硬闸、被拦会指路
-   · 适配层扩展到 12 端，新增 Qoder Desktop / Antigravity；WorkBuddy 自动值守钩子统一为 40 个
-   · 安装路径、隐私占位和 Skill 复链逐项校正；不支持复链的端明确跳过，不再误报失败
-   · 历史空壳目录自动搬进备份区（只搬不删可还原）；新装不再"装好了却不理你"；已装用户不会被当成第一次装
-   【少踩坑】
-   · Windows 误报逐个清零：巡检误报"硬漂移"、自检"自污染假红"、"目录副本"误报，都没了
-   · 开机自检三态分账：真失败／答题后待办／未安装分得清清楚楚，不再把待办误读成故障
+   · 自动启动、安静模式和状态同步更稳定。
+   · 第一轮就能看到哪个工具最新、哪个工具还在旧版。
+
+   【升级更省心】
+   · 手工改过的规则会保留，并附差异说明。
+   · Windows 安装由 AI 代跑，失败时可用一键自救。
+   · 备份只监听重要文件，不再一天生成上万份备份。
+   · 旧版残留的空目录只搬不删，可随时还原。
+
    想看逐条明细，说"更新日志"，每一条都写在里面。
 
    > ⛔ 以上整段为用户屏；以下两行为 AI 执行注记，不进用户屏——
-   > 抽取规则（⛔凭记忆编）：三查定屏。①组件 diff：解上次发布版（锚=CHANGELOG 顶 `LAST-PUBLISHED` 行）与本包 `component-versions.json` 的 skills 版本对，再比 `references/知识联邦引擎-min/scripts/` 文件集 diff——引擎无版本字段，件数增减即更新判据（⛔只看 component-versions=引擎漏名案，2026-10-19 实证）；②功能级筛选：升版组件各自 CHANGELOG 捞用户可感知功能点，读得出"用户新增了什么能力"的具名点写（每项≤2句·动词开头·零工程术语·禁"上岗/站岗/腿/闸/哨兵"类内部话），读不出的并计数行；隐私净化与纯内部机制类整条不进屏（内账"更新日志"可查）；③族序律：具名 Skill/引擎行在前，Skill 计数行紧随具名行收口，数字分身独立族随后，装机体验兜底末行——同族内容⛔不跨族穿插。区间内无任何用户级更新→整点不播并如实说"本次无变更记录"，⛔硬凑。
+   > 抽取规则（⛔凭记忆编）：三查定屏。①组件 diff：解上次发布版（锚=CHANGELOG 顶 `LAST-PUBLISHED` 行）与本包 `component-versions.json` 的 skills 版本对，再比 `references/知识联邦引擎-min/scripts/` 文件集 diff——引擎无版本字段，件数增减即更新判据（⛔只看 component-versions=引擎漏名案，2026-10-19 实证）；②功能级筛选：升版组件各自 CHANGELOG 捞用户可感知功能点，读得出"用户新增了什么能力"的具名点写（每项≤2句·动词开头·零工程术语·禁"上岗/站岗/腿/闸/哨兵"类内部话），读不出的并计数行；隐私净化与纯内部机制类整条不进屏（内账"更新日志"可查）；③族序律：平台新增段只列本轮新端；知识检索、回复体验随后；Skill 各自独立成块并标版本区间，每块只讲一条用户收益；数字分身独立族收尾，升级体验作为最后一块——同族内容⛔不跨族穿插。区间内无任何用户级更新→整点不播并如实说"本次无变更记录"，⛔硬凑。
    > 分工注：Step -0.6 播报C 管差集（缺什么/落后什么→要不要升），本点管增量（升了得到什么→值不值），一向后一向前。
 
 > **内部对账参考表（AI 核对数据用·⛔不向用户照读，用户面以上方灯版行为准）**：
@@ -173,8 +188,8 @@
 | 端 | 显示名 | 状态 | 装完你手上会有什么 | 还要你做什么 |
 |:---|:---|:---|:---|:---|
 | workbuddy | WorkBuddy | ✅完整 | 五系统文件（第5件自定义指令=设置框字段·装机器不代写）+40 钩子 | **粘贴 1 步** |
-| qodercn | Qoder CN | ✅完整 | 五系统文件+rules/ 常驻注入面+AGENTS/MEMORY 模板+5 事件钩子（setup.sh 委派·自动注入） | 无 |
-| qoderdesktop | Qoder Desktop | ✅完整 | 五系统文件+rules/ 常驻+AGENTS/MEMORY+settings.json 6 事件 23 条命令 | 无 |
+| qodercn | Qoder CN | ✅完整 | 五系统文件+rules/ 常驻注入面+AGENTS/MEMORY 模板+5 事件钩子（UPS/Stop 单一聚合入口·setup.sh 委派·自动注入） | 无 |
+| qoderdesktop | Qoder Desktop | ✅完整 | 五系统文件+rules/ 常驻+AGENTS/MEMORY+settings.json 4 事件 20 条（作者机含探针共 6/22） | 无 |
 | traecn | Trae CN | ✅完整 | 五系统文件+6 类事件钩子（25 功能件·31 条命令） | 无 |
 | minimaxcode | MiniMax Code | ✅完整 ᵐ | 五系统文件三合一（AGENTS.md + user.md + MEMORY.md）+3 事件钩子（17 条命令·Stop 走 JSON 契约适配器） | 无 ᵐ |
 | zcode | ZCode | ✅完整 | 五系统文件+7 事件钩子+2 项数据清理 | 无 |
@@ -333,6 +348,57 @@ done
 > 升级关键词用户：本步即其最早分流，不重复跑全包安装的 Step 0 检测；以本步读 `.install/versions.json` 为准。
 
 ---
+
+## §从旧版升级（老用户的知识联邦：安装程序自动修复 · 2026-11-29）
+
+**老用户什么都不用做。** 覆盖安装新版即可，安装程序自己完成「检测 → 修复 → 验收 → 报一句话」。⛔ 不要求用户敲命令、⛔ 不需要卸载重装。
+
+### 用户在装机屏上只会看到一行结论
+
+| 屏上这句 | 含义 | 用户要做什么 |
+| --- | --- | --- |
+| `知识联邦：已就绪（引擎 ✅ / 示例卡命中 ✅）` | 本来就好的，或本次补完即好 | 什么都不用做 |
+| `知识联邦：已自愈并就绪（…）` | 检测到旧版残件，安装程序当场重落后已修好 | 什么都不用做 |
+| `知识联邦：未就绪（复探仍 rc=…）` + 探针原文 | 包内源缺失或磁盘权限问题，自愈也修不动 | 重跑装包 / 交维护方 |
+| `[提示] 有立场卡放在了非 AI学习库 目录` | 卡放错目录会检索不到（安装程序只提示、不移动用户文件） | 把卡移到 `知识库/AI学习库/` |
+
+### 安装程序内部做了什么（`[5d/8]` 段，全自动）
+
+1. `kbask --probe` 探活：`0` 通过，`3` 引擎目录全无，`4` 引擎在位但缺 `search_kb.py`。
+2. 探活非 0 时**自动重落包内必备件**（引擎 `scripts/` 全量＋`route_table.json`／`requirements.txt`／`ENGINE-README.md`＋`kbask`），幂等覆盖，不删用户 `cache`／`vectors`／`models`／`logs`／卡。
+3. 复探；通过则跑一次种子卡召回，确认「能启动」之外「还能查到」。
+4. 输出一句话结论；仍失败计入安装 FAIL，并打印探针原文与 exit 码含义。
+5. 顺带做卡目录体检：立场卡若出现在非 `AI学习库` 目录，只提示不搬迁（⛔ 不动用户文件）。
+
+### 老用户的资产一律不动
+
+`shutil.copy2` 只覆盖包内同名件，不删目标多余文件：`cache/`、`vectors/`、`models/`、`logs/`、以及用户放在 `<MC>/知识库/` 的卡全部原位保留。实测（隔离 HOME 模拟旧态：缺 `search_kb.py`＋旧 kbask＋已有 cache＋已有用户卡）：自愈后 `probe rc=0`，老卡与种子卡同时可召回，旧缓存文件仍在原位。
+
+### 排障备用命令（协助者用·用户面不需要）
+
+```
+bash <记忆中心>/脚本中心/kbask --probe
+bash <记忆中心>/脚本中心/kbask "装完即可检索的示例卡"
+```
+
+判读：`exit 3` 引擎目录全无、`exit 4` 引擎在位缺 `search_kb.py`、`0 候选` 引擎好的但库还没卡。
+
+### 检索源与示例卡（装完即用·所有端一致）
+
+包内源目录 `references/知识联邦种子卡/` → 落位两处（由 `install_scripts.py` 的知识库骨架段自动装配，无需手工拷贝）：
+
+| 落点 | 内容 |
+|:---|:---|
+| `<记忆中心>/知识库/README-往这里放卡.md` | 放卡说明（五个目录各放什么、卡要有哪些头部字段） |
+| `<记忆中心>/知识库/AI学习库/立场卡#S000-装完即可检索的示例卡.md` | 唯一一张示例卡（不含任何私人内容，可随时删） |
+
+装完自查一次，当场看见命中：
+
+```
+bash <记忆中心>/脚本中心/kbask "装完即可检索的示例卡"
+```
+
+看见 `[1]` 命中即引擎与检索源都在位。
 
 ## §模型体检（口令直达入口 · 2026-10-22 维护方定稿·老用户知情权）
 
@@ -559,7 +625,7 @@ find ~/ -maxdepth 4 -name "问卷答案汇总.md" 2>/dev/null | head -3
 ### 检测完成输出模板
 
 ```
-🏮 布洛陀 2.2.15 安装检测
+🏮 布洛陀 2.2.33 安装检测
 ├─ 用户类型：[全新 / 升级]
 ├─ 检测依据：[列出3项检测结果]
 │
@@ -705,12 +771,12 @@ $py = (Get-ChildItem "$env:USERPROFILE/.workbuddy/binaries/python/versions/*/pyt
 | 每日伙伴 / daily-buddy   | `references/skills/daily-buddy/`          |
 | 三明智 / triwich        | `references/skills/triwich/`              |
 | 反方向的钟 / clock-loop   | `references/skills/clock-loop/`           |
-| 成长箱 / growth-box     | `references/skills/growth-box/`           |
-| 唤醒记忆 / awaken-memory | `references/skills/awaken-memory-system/` |
-| 读书助手 / sucair / 素裁   | `references/skills/sucair/`               |
+| 成长箱 / growth-box   | `references/skills/growth-box/`           |
+| 唤醒记忆系统 / awaken-memory-system | `references/skills/awaken-memory-system/` |
+| 素裁 / sucair   | `references/skills/sucair/`               |
 | 系统日志 / system-logger | `references/skills/system-logger/`        |
 | 迁理之外 / meta-aletheia | `references/skills/meta-aletheia/`        |
-| Shall We Talk / SWT  | `references/skills/shall-we-talk/`        |
+| Shall We Talk / SWT   | `references/skills/shall-we-talk/`        |
 | 好好学习 / good-good-study | `references/skills/good-good-study/`    |
 
 
@@ -1031,6 +1097,8 @@ Mac / Windows / Linux **三端通用，一样都不缺**。那 5 个 `.sh` 只�
 | Stop | `twin_changelog_guard.py` | 数字分身·规格书同步守卫 |
 
 > 📌 **钩子总表由包根 `install_scripts.py` 的 `ROSTER` 数组单一驱动**（搬运与注册读同一份数据）——新增/停用钩子只改那一处，机制上不可能出现"登记了却没装文件"。`python3 install_scripts.py --list` 随时可查。
+>
+> Qoder CN 的 UserPromptSubmit 与 Stop 在 `settings.json` 中各只注册一条聚合器；UPS provider 由 `ups_aggregator.py` 承载，Stop provider 由安装器从原 Stop 清单派生的 `~/.qoder-cn/stop_hooks_registry.json` 承载。
 >
 > **不在 ROSTER 的脚本**（F2b 根治·2026-10-17·沙箱实测）：仅 `guard_doc_consistency` 一件真不装机（需作者侧守卫文档·端用户机无对象可守）。
 >
@@ -1402,7 +1470,6 @@ Phase C 语义增强（可选·知情同意后自选·默认跳过）
 ### Phase B · 引擎最小件（20 件·随脚本体系自动装配·下表列核心件）
 
 包内源目录 `references/知识联邦引擎-min/` → 落位 `[记忆共享中心]/脚本中心/知识联邦引擎/scripts/`（由 `install_scripts.py` 的 `deploy_script_center` 自动装配，无需手工拷贝）：
-
 | 件 | 作用 |
 |:---|:---|
 | `extract_concepts.py` | 概念抽取（无模型降级版·AI 抽卡为主流程） |

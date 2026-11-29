@@ -2,6 +2,12 @@
   "_readme": "L1 派生配对豁免册·scope=mac_only|win_only·reason/basis 必填(空壳=L1判红)·候选扫描生成+依据自动定性 2026-10-10",
   "exemptions": [
     {
+      "file": "adapters/doubaowork/scripts/route_doubaowork_reconcile.sh",
+      "scope": "mac_only",
+      "reason": "仅 macOS 运行：依赖 launchctl、launchd、plist",
+      "basis": "件内实测引用 launchctl launchd plist（grep 在位·2026-11-28 跨端包面收口补登）"
+    },
+    {
       "file": "adapters/zcode/privacy/desensitize-guard.sh",
       "scope": "mac_only",
       "reason": "仅 macOS 运行：依赖 plist",

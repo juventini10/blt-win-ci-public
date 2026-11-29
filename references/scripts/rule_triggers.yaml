@@ -140,7 +140,7 @@ triggers:
     source_file: 用户基本规则-铁律版.md
     source_anchor: "### 铁律-017"
     match:
-      - "系统日志|成长箱|growth-box|sucair|好好学习|goood-good-study|skill.*路由|路由.*skill"
+      - "(?:做|写|记|记录|记入|计入|更新|追加|沉淀).{0,8}(?:系统|任务)?日志|记录任务|系统月报|月度系统蒸馏|(?:记|记录|沉淀).{0,4}成长箱|成长箱.*(?:流程|晋升|蒸馏|记录错误)|growth-box|sucair|好好学习|goood-good-study|skill.*路由|路由.*skill"
   - id: "018"
     name: 变更账本唯一写入口
     resident: false

@@ -20,7 +20,7 @@
 
 用法：register_hooks.py <pkg> <cfg_root> <mc> <capability.yaml> <plan|apply|check>
   plan  = 只打印将写入的命令，零写入（dry-run）
-  apply = 备份 → 合并写 → 原子替换（只增不删，⛔不动 hooks 之外的任何键）
+  apply = 备份 → 合并写 → 原子替换（UPS provider 旧直挂按 capability 迁移，其余只增不删；⛔不动 hooks 之外的任何键）
   check = 只读回验（声明面=期望集），stdout 一行摘要，缺失则 exit 1
 """
 try:
@@ -61,7 +61,7 @@ def load_rows(pkg, cap_path, mc):
         # 2026-10-06 家族病：行内 dict 在无 PyYAML 环境降级成 str ⇒ 下游 .get 直接崩或静默少注册
         die("delivered 有 %d 行未解析成 dict（解析器降级·声明面形态问题）：%s"
             % (len(bad), " | ".join(str(x)[:80] for x in bad[:2])))
-    return rows
+    return rows, cap
 
 
 def resolve_script(cfg, mc, name, loc):
@@ -107,6 +107,24 @@ def existing_commands(hooks, event):
     return out
 
 
+def stale_ups_commands(hooks, cap):
+    ups = (cap.get("hooks_surface") or {}).get("ups") or {}
+    names = ups.get("remove_providers") or []
+    if not ups.get("entry") or not names:
+        return []
+    stale = []
+    for grp in hooks.get("UserPromptSubmit") or []:
+        if not isinstance(grp, dict):
+            continue
+        for h in grp.get("hooks") or []:
+            if not isinstance(h, dict):
+                continue
+            cmd = h.get("command", "")
+            if any(name in cmd for name in names):
+                stale.append(cmd)
+    return stale
+
+
 def append_group(hooks, event, matcher, cmd):
     grp = {"hooks": [{"type": "command", "command": cmd}]}
     if matcher:
@@ -127,7 +145,7 @@ def main():
     pkg, cfg, mc, cap_path, mode = sys.argv[1:6]
     cfg = os.path.expanduser(cfg)
     mc = os.path.expanduser(mc) if mc else ""
-    rows = load_rows(pkg, cap_path, mc)
+    rows, cap = load_rows(pkg, cap_path, mc)
     interp = "python" if os.name == "nt" else "python3"
     settings = os.path.join(cfg, "settings.json")
 
@@ -143,6 +161,7 @@ def main():
         hooks = data.get("hooks")
         if not isinstance(hooks, dict):
             hooks = {}
+    stale = stale_ups_commands(hooks, cap)
 
     plan, notfound = [], []
     for row in rows:
@@ -155,15 +174,28 @@ def main():
         if not path:
             notfound.append("%s(%s)：hooks/ 与记忆中心均不可达" % (name, event))
             continue
-        cmd = build_command(cfg, path.replace("\\", "/"), row, interp)
-        dup = any(os.path.basename(name) in c for c in existing_commands(hooks, event))
+        row_interp = interp
+        if name.lower().endswith(".sh"):
+            ps1 = os.path.splitext(path)[0] + ".ps1"
+            if os.name == "nt" and os.path.isfile(ps1):
+                path = ps1
+                row_interp = "powershell -NoProfile -ExecutionPolicy Bypass -File"
+            else:
+                row_interp = "bash"
+        elif name.lower().endswith(".ps1"):
+            row_interp = "powershell -NoProfile -ExecutionPolicy Bypass -File"
+        cmd = build_command(cfg, path.replace("\\", "/"), row, row_interp)
+        dup = any(os.path.basename(path) in c for c in existing_commands(hooks, event))
         plan.append((event, row.get("matcher") or "", cmd, name, dup))
 
     if mode == "plan":
         for ev, mt, cmd, name, dup in plan:
             print("  [%s] %s%s%s" % (ev, ("matcher=%s " % mt) if mt else "", name, "（已在注册面·跳过）" if dup else ""))
             print("        %s" % cmd)
-        print("  plan：%d 条声明 · %d 条已在注册面 · 不可达 %d" % (len(plan), sum(1 for p in plan if p[4]), len(notfound)))
+        print("  plan：%d 条声明 · %d 条已在注册面 · 不可达 %d · UPS 旧直挂待移除 %d"
+              % (len(plan), sum(1 for p in plan if p[4]), len(notfound), len(stale)))
+        if stale:
+            print("  !! UserPromptSubmit 旧 provider 直挂将被移除，UPS 单入口保留：%d 条" % len(stale))
         if notfound:
             print("  !! 不可达（应报缺陷或先跑安装器 ② 部署）：%s" % "; ".join(notfound[:6]))
         return 0
@@ -174,6 +206,8 @@ def main():
             if not dup:
                 miss.append("%s(%s)" % (name, ev))
         tot = len(rows)
+        if stale:
+            miss.append("UserPromptSubmit 旧 provider 直挂残留 %d 条（应为 UPS 单入口）" % len(stale))
         if notfound:
             miss += notfound
         if miss:
@@ -189,7 +223,18 @@ def main():
         print("🔴 %d 条声明件不可达——⛔不写残缺名单（少件注册=装残却喊绿）：%s"
               % (len(notfound), "; ".join(notfound[:8])))
         return 1
-    if todo:
+    if stale:
+        ups = (cap.get("hooks_surface") or {}).get("ups") or {}
+        names = ups.get("remove_providers") or []
+        for grp in hooks.get("UserPromptSubmit") or []:
+            if not isinstance(grp, dict):
+                continue
+            grp["hooks"] = [h for h in (grp.get("hooks") or [])
+                            if not (isinstance(h, dict)
+                                    and any(name in h.get("command", "") for name in names))]
+        hooks["UserPromptSubmit"] = [g for g in (hooks.get("UserPromptSubmit") or [])
+                                     if isinstance(g, dict) and g.get("hooks")]
+    if todo or stale:
         for ev, mt, cmd in todo:
             append_group(hooks, ev, mt, cmd)
         data["hooks"] = hooks
@@ -201,8 +246,9 @@ def main():
             json.dump(data, f, ensure_ascii=False, indent=2)
             f.write("\n")
         os.replace(tmp, settings)   # 原子替换：⛔不半截文件（写崩=整端 hooks 哑）
-    print("  hooks 注册：新增 %d · 已存在跳过 %d · 声明共 %d → %s" % (len(todo), skipped, len(rows), settings))
-    print("  ⛔ 未删除任何既有条目；hooks 之外的顶层键原样保留")
+    print("  hooks 注册：新增 %d · 已存在跳过 %d · UPS 旧直挂移除 %d · 声明共 %d → %s"
+          % (len(todo), skipped, len(stale), len(rows), settings))
+    print("  ✅ 用户自建条目保留；UPS provider 旧直挂按 capability 迁移；hooks 之外的顶层键原样保留")
     return 0
 
 

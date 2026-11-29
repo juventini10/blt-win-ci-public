@@ -23,12 +23,30 @@ except Exception: pass
 import re
 import json
 import subprocess
+import sys
 from pathlib import Path
 from datetime import datetime, date
 
-DISTILLATION_CENTER = Path('[记忆共享中心]') / "记忆蒸馏" / "蒸馏中心.md"
-LOG_SCRIPT = Path('[记忆共享中心]') / "技能配置" / "system-logger" / "scripts" / "append_log_entry.py"
-BANNER_SCRIPT = Path.home() / "[记忆共享中心]/技能配置/system-logger/scripts/render_mode_banner.py"
+
+def _script_center() -> Path:
+    for parent in Path(__file__).resolve().parents:
+        if parent.name == "脚本中心":
+            return parent
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "脚本中心"
+        if candidate.is_dir():
+            return candidate
+    raise RuntimeError("无法定位脚本中心，请先运行安装器生成 runtime_paths 声明")
+
+
+_SCRIPT_CENTER = _script_center()
+if str(_SCRIPT_CENTER) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_CENTER))
+from runtime_paths import rp
+
+DISTILLATION_CENTER = Path(rp("archive_root", "记忆蒸馏", "蒸馏中心.md"))
+LOG_SCRIPT = Path(rp("skills", "system-logger", "scripts", "append_log_entry.py"))
+BANNER_SCRIPT = Path(rp("skills", "system-logger", "scripts", "render_mode_banner.py"))
 
 START_MARKER = "<!-- DISTILLATION-TODO:START -->"
 END_MARKER = "<!-- DISTILLATION-TODO:END -->"
@@ -89,7 +107,7 @@ def _load_core():
 
     🔴 2026-10-03 位置根治（triwich L2 裁决落地）：core 随 awaken Skill 分发到
        $MC/技能配置/awaken-memory-system/scripts/（INSTALL.md:420-421 实测落点）·
-       ⛔ 原 `Path.home()/Path('[记忆共享中心]') / "开发工具"/...` 指向作者侧资产、不入包 ⇒ 端用户必崩。
+       ⛔ 原作者侧绝对路径指向开发资产、不入包 ⇒ 端用户必崩。
        launchd 经软链执行时 __file__.resolve() 落在 $MC/脚本中心/ ⇒ 候选1（数字分身相对路径）不命中，
        由候选2 home 形态兜底命中·两候选指向同一实体文件。找不到即 FAIL，绝不静默跳过。
     """
@@ -100,7 +118,7 @@ def _load_core():
     _here = Path(__file__).resolve()
     _cands = [
         _here.parents[2] / "技能配置" / "awaken-memory-system" / "scripts" / "distill_due_core.py",
-        Path('[记忆共享中心]') / "技能配置" / "awaken-memory-system" / "scripts" / "distill_due_core.py",
+        Path(rp("skills", "awaken-memory-system", "scripts", "distill_due_core.py")),
     ]
     _p = next((c for c in _cands if c.exists()), None)
     if _p is None:
@@ -155,7 +173,7 @@ def check_overdue(expected_dates: dict, today: date = None) -> list:
     return overdue
 
 
-CAND_FILE = str(Path.home() / "[记忆共享中心]/未知未知/待确认候选.md")  # 源文件无import os·用已有Path惯例（负例B0逮出）
+CAND_FILE = str(Path(rp("archive_root", "未知未知", "待确认候选.md")))
 CAND_BACKLOG_THRESHOLD = 15  # ≈1.5倍单批正常量（10/批），超=消费面停摆信号
 
 
@@ -227,7 +245,7 @@ def generate_todo_section(overdue: list, today_str: str) -> str:
         )
     # 飞轮复核逾期探针（2026-10-26 根治：提醒面月度 vs 断链阈值14天频率错配）
     try:
-        dlog = str(Path.home() / "[记忆共享中心]/数字分身/scripts/drift_check_remind.log")
+        dlog = str(Path(rp("twin", "scripts", "drift_check_remind.log")))
         fm = re.findall(r'距你最近一次复核 (\d{4}-\d{2}-\d{2}) 已 (\d+) 天', open(dlog, encoding="utf-8").read())
         if fm and int(fm[-1][1]) >= 14:
             lines.append(
@@ -275,7 +293,7 @@ def update_distillation_center(content: str, todo_section: str) -> str:
 # 判据：去重键＝**(逾期项集合 × 逾期周档)**，⛔按日去重（同日只一条 ≠ 整月只一条）。
 #       同集合同周档 → 只提醒一次；跨过 7/14/21 天档视为升级、允许再提醒一次；
 #       集合变化（新增逾期项／某项被清）→ 立即再提醒。留痕状态文件与被提醒对象同目录，可删可回收。
-REMINDER_STATE = Path.home() / "[记忆共享中心]/数字分身/scripts/distillation_scheduler_state.json"
+REMINDER_STATE = Path(rp("twin", "scripts", "distillation_scheduler_state.json"))
 
 
 def reminder_signature(overdue, today=None):
@@ -327,7 +345,7 @@ def write_system_log(overdue: list) -> bool:
 - **工具**：豆包
 - **完成**：<NOW>
 - **类型**：提醒
-- **涉及文件**：[记忆共享中心]/记忆蒸馏/蒸馏中心.md（待做蒸馏区域已更新）
+- **涉及文件**：<记忆共享中心>/记忆蒸馏/蒸馏中心.md（待做蒸馏区域已更新）
 - **对话摘要**：每日检查蒸馏中心逾期项（L1机械发现层·v1.2 起同「逾期集合×周档」去重，⛔每日刷同一条提醒）
 - **结论**：⚠️ 发现{len(overdue)}项蒸馏逾期：{summary}。童灵可读取蒸馏中心待做区域，说对应触发词激活Skill执行。童灵是调度器不是执行者（PAT-047），蒸馏由对应Skill按完整流程执行。
 - **来源**：🟢验证

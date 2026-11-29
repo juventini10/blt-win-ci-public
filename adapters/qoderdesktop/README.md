@@ -33,13 +33,14 @@ Windows 端沙盒：上述 `/tmp/…` 路径按 %TEMP% 等价替换（`$env:TEMP
 ＝**签名串端**（2026-09-09 用户定红线同型）。
 根治正解在共享件给 ROSTER 补 env/args 列（已登记待决），⛔不在本端 bash 里造第二套判端逻辑；
 过渡期由端 setup **单点**写注册面——安装器 ③ 已跳过 ⇒ 仍单一写点，⛔双写。
+升级时按 `hooks_surface.ups.remove_providers` 移除旧 provider 直挂，保留用户自建钩子，避免 UPS 与旧直挂并存。
 
 ## 能力（三层口径·⛔混层＝虚报能力）
 
-| 层 | 本端实测（2026-11-13） |
+| 层 | 本端实测（2026-11-28） |
 |:--|:--|
 | 声明面 | `adapters/qoderdesktop/capability.yaml` |
-| 注册面 | `~/.qoder/settings.json` hooks 键 = 6 事件 / 23 命令条目 |
+| 注册面 | 作者机 `~/.qoder/settings.json` = 6 事件 / 22 命令；包内交付 = 4 事件 / 20 命令（另 2 个权限探针不入包） |
 | 派发面 | 探针账本 17 类；`SubagentStop` 已派发（2026-11-11 11:55:27） |
 
 - **rules**: ✅ 语义=「目录内**全件常驻**」——`alwaysApply` **不是**本端注入门（与 qodercn 同键不同义）
@@ -62,9 +63,9 @@ Windows 端沙盒：上述 `/tmp/…` 路径按 %TEMP% 等价替换（`$env:TEMP
 
 ## 已知缺口（`hooks_surface.gaps`·如实可见，不判 FAIL）
 
-端专属标题适配器、rules 体积双口径告警、Skill 架构规范变更闸、`handoff_label_guard`、
-`delivery_readback_guard`、hook 派发探针（作者侧取证件）——本端实盘在挂、包内无承载；
-入包须逐件脱敏评估后整族一起（补棒不替换，⛔半件塞进名单会让装机错乱）。
+hook 派发探针（PermissionRequest / PermissionDenied）是作者侧取证件，刻意不入包；
+其余端专属标题适配器、rules 体积告警、Skill 架构规范闸、`handoff_label_guard`、
+`delivery_readback_guard` 已整族入包。包内交付 4 事件 20 条，作者机含两个探针共 6 事件 22 条。
 
 ## 已知缺口（判据面·非 hooks）
 

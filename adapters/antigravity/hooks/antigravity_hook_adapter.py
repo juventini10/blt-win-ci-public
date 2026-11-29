@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""antigravity_hook_adapter.py v1.4 — Antigravity 端六事件 Hook 统一适配器
+"""antigravity_hook_adapter.py v1.5 — Antigravity 端六事件 Hook 统一适配器
 
 定位：按 `布洛陀脚本架构设计哲学/04-跨端接入指南.md`、`守卫编写规范.md` 与
 `数字分身设计哲学/06-跨端适配规范.md` 建立的 Antigravity 原生协议（camelCase protojson
 + injectSteps JSON）与布洛陀共享 Hook / 数字分身（童灵）全链之间的统一适配层：
-  1. --session-start : 调用 `~/.gemini/config/hooks/crossend_guard.py` + 锚点核查
-  2. --pre-invocation: invocationNum==0 时，转译 `lastUserInput` → `{"prompt","session_id"}`，
-                       聚合调用 route_inject_prompt / route_miss_feeder /
-                       kb_inject_prompt / rule_fragment_inject /
-                       doenglingz_inject_prompt(--src antigravity --hook-protocol=text)
-                       + antigravity_title_namer
+  1. --session-start : 调用 `~/.gemini/config/hooks/crossend_guard.py` + 锚点核查 + 消费未读 Stop 异常摘要
+  2. --pre-invocation: invocationNum==0 时，先过 `hook_protocol.is_hook_alert` 过滤告警续轮，
+                       并发运行 `doenglingz_inject_prompt(--src antigravity)` /
+                       `rule_fragment_inject` / `route_inject_prompt` / `route_miss_feeder` /
+                       `kb_inject_prompt` + `antigravity_title_namer`，按「档位→铁律→路由→知识」
+                       聚合输出，写 `ups_aggregator_ledger.jsonl`（`bundle_id`）并显形关键降级
   3. --post-tool-use : 监听 `read_file|view_file`，命中 `技能配置/<skill>/SKILL.md` 时
                        转译为 Skill 事件喂给 doenglingz_skill_onduty_tier_promote.py，
                        实现 `requires_twin_on_duty: true` 技能读取自动升档 D3（纯观察返回 {}）
   4. --stop          : 读取 `transcriptPath`（自动兼容 sibling `transcript_full.jsonl`
                        保留 `created_at` 与终态 `last_assistant_message`），幂等转换为
-                       CC 式 JSONL，串行喂给 7 件通用 Stop 守卫 + 3 件童灵 Stop 守卫：
+                       CC 式 JSONL，串行喂给 7 件通用 Stop 守卫 + 4 件童灵 Stop 守卫：
                        doenglingz_guard(--check --src antigravity) /
-                       doenglingz_level_declare_guard(--check) / tsl_closeout_guard
+                       doenglingz_level_declare_guard(--check) / tsl_closeout_guard / tsl_tree_hook；
+                       绿灯静默、真红落 `agy_stop_findings.jsonl` 并在下次会话提示
 
 纪律（守卫编写规范 §3.4·§3.5）：
   - 共享脚本通过端隔离环境变量（DOENGLINGZ_CONFIG_DIR=~/.gemini）调用，台账绝不串端；
@@ -37,7 +38,9 @@ try:
 except Exception:
     pass
 
+import concurrent.futures
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -160,7 +163,8 @@ def _resolve_script(filename: str, *author_rel_parts: str) -> str:
 def _configure_runtime() -> None:
     """按当前环境重算路径；供导入与 --selftest 临时隔离共用同一入口。"""
     global CFG_ROOT, AGY_CFG_DIR, AGY_CACHE_DIR, TRANSCRIPT_CACHE_DIR
-    global PRE_STATE_PATH, ADAPTER_LOG_PATH, _DLZ_DIR
+    global PRE_STATE_PATH, ADAPTER_LOG_PATH, UPS_LEDGER_PATH, _DLZ_DIR
+    global STOP_FINDINGS_PATH, STOP_FINDINGS_CURSOR_PATH, HOOK_PROTOCOL_PATH
     global MC_ROOT, MC_ROOT_ERROR, CORE_ANCHORS, SESSION_ANCHORS, BULUOTUO_SKILLS_DIR
     global CROSSEND_HOOK, TITLE_NAMER, SKILL_PROMOTE_SCRIPT, PRE_HOOKS, STOP_HOOKS
 
@@ -172,6 +176,9 @@ def _configure_runtime() -> None:
     TRANSCRIPT_CACHE_DIR = os.path.join(AGY_CACHE_DIR, "transcripts")
     PRE_STATE_PATH = os.path.join(AGY_CACHE_DIR, "agy_pre_invocation_state.json")
     ADAPTER_LOG_PATH = os.path.join(AGY_CACHE_DIR, "agy_hook_adapter.jsonl")
+    UPS_LEDGER_PATH = os.path.join(CFG_ROOT, "ups_aggregator_ledger.jsonl")
+    STOP_FINDINGS_PATH = os.path.join(AGY_CACHE_DIR, "agy_stop_findings.jsonl")
+    STOP_FINDINGS_CURSOR_PATH = os.path.join(AGY_CACHE_DIR, "agy_stop_findings_cursor.json")
     _DLZ_DIR = CFG_ROOT
 
     MC_ROOT, MC_ROOT_ERROR = _resolve_memory_center(CFG_ROOT)
@@ -183,15 +190,17 @@ def _configure_runtime() -> None:
     crossend_local = os.path.join(AGY_CFG_DIR, "hooks", "crossend_guard.py")
     CROSSEND_HOOK = (crossend_local if os.path.isfile(crossend_local)
                      else _resolve_script("crossend_guard.py", "守卫"))
+    HOOK_PROTOCOL_PATH = _resolve_script("hook_protocol.py")
     TITLE_NAMER = _resolve_script("antigravity_title_namer.py", "adapters")
     SKILL_PROMOTE_SCRIPT = _resolve_script("doenglingz_skill_onduty_tier_promote.py", "分身")
 
+    # 按「档位 → 铁律 → 路由 → 知识」排序聚合，保持与 Qoder CN / Desktop 一致。
     PRE_HOOKS = [
+        ("doenglingz_inject_prompt", [sys.executable, _resolve_script("doenglingz_inject_prompt.py", "分身"), "--src", "antigravity", "--hook-protocol=text"], None),
+        ("rule_fragment_inject", [sys.executable, _resolve_script("rule_fragment_inject.py", "记忆蒸馏"), "UserPromptSubmit", "--hook-protocol=text"], {}),
         ("route_inject_prompt", [sys.executable, _resolve_script("route_inject_prompt.py", "Skill路由引擎", "scripts"), "UserPromptSubmit", "--hook-protocol=text"], {}),
         ("route_miss_feeder", [sys.executable, _resolve_script("route_miss_feeder.py", "路由")], {}),
         ("kb_inject_prompt", [sys.executable, _resolve_script("kb_inject_prompt.py"), "--hook-protocol=text"], {}),
-        ("rule_fragment_inject", [sys.executable, _resolve_script("rule_fragment_inject.py", "记忆蒸馏"), "UserPromptSubmit", "--hook-protocol=text"], {}),
-        ("doenglingz_inject_prompt", [sys.executable, _resolve_script("doenglingz_inject_prompt.py"), "--src", "antigravity", "--hook-protocol=text"], None),
     ]
     STOP_HOOKS = [
         ("route_unknown_unknown", [sys.executable, _resolve_script("route_unknown_unknown.py", "Skill路由引擎", "scripts")], {}),
@@ -201,9 +210,10 @@ def _configure_runtime() -> None:
         ("feedback_detect", [sys.executable, _resolve_script("feedback_detect.py", "记忆蒸馏")], {}),
         ("rule_three_layer_guard", [sys.executable, _resolve_script("rule_three_layer_guard.py", "守卫"), "--deliver"], {}),
         ("card_id_guard", [sys.executable, _resolve_script("card_id_guard.py", "守卫"), "hook"], {"CARD_GUARD_HOST": "antigravity"}),
-        ("doenglingz_guard", [sys.executable, _resolve_script("doenglingz_guard.py"), "--check", "--src", "antigravity"], None),
-        ("doenglingz_level_declare_guard", [sys.executable, _resolve_script("doenglingz_level_declare_guard.py"), "--check"], None),
-        ("tsl_closeout_guard", [sys.executable, _resolve_script("tsl_closeout_guard.py")], None),
+        ("doenglingz_guard", [sys.executable, _resolve_script("doenglingz_guard.py", "分身"), "--check", "--src", "antigravity"], None),
+        ("doenglingz_level_declare_guard", [sys.executable, _resolve_script("doenglingz_level_declare_guard.py", "分身"), "--check"], None),
+        ("tsl_closeout_guard", [sys.executable, _resolve_script("tsl_closeout_guard.py", "分身")], None),
+        ("tsl_tree_hook", [sys.executable, _resolve_script("tsl_tree_hook.py", "分身")], None),
     ]
 
 
@@ -247,6 +257,8 @@ def _run_child(cmd: list[str], stdin_data: str, extra_env: dict | None = None, t
             input=stdin_data,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
             env=env,
         )
@@ -273,6 +285,133 @@ def _extract_context_from_child_stdout(out: str) -> str:
     return out
 
 
+CRITICAL_PRE_HOOKS = ("doenglingz_inject_prompt", "rule_fragment_inject")
+_DEFAULT_HOOK_ALERT_PREFIXES = (
+    "[规则可见性·", "[配置守卫·", "[档位对账告警", "[落点真值守卫",
+    "[doenglingz", "[tsl_", "[systemlog", "[系统日志", "[feeder]",
+)
+_STOP_ANOMALY_TOKENS = ("🔴", "Traceback", "FAIL", "告警", "拦截", "异常")
+
+
+def _is_hook_alert(prompt: str) -> bool:
+    """复用 hook_protocol.is_hook_alert 过滤告警续轮（加载失败走内置同源前缀回退）。"""
+    if not prompt or not prompt.strip():
+        return False
+    try:
+        if HOOK_PROTOCOL_PATH and os.path.isfile(HOOK_PROTOCOL_PATH):
+            spec = importlib.util.spec_from_file_location("_agy_hook_protocol", HOOK_PROTOCOL_PATH)
+            if spec and spec.loader:
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                fn = getattr(mod, "is_hook_alert", None)
+                if callable(fn):
+                    return bool(fn(prompt))
+    except Exception:
+        pass
+    return prompt.lstrip().startswith(_DEFAULT_HOOK_ALERT_PREFIXES)
+
+
+def _append_jsonl_capped(path: str, record: dict, max_lines: int = 2000) -> None:
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        lock_path = path + ".lock"
+        with open(lock_path, "a", encoding="utf-8") as lf:
+            if fcntl:
+                fcntl.flock(lf, fcntl.LOCK_EX)
+            try:
+                lines: list[str] = []
+                if os.path.isfile(path):
+                    with open(path, "r", encoding="utf-8", errors="replace") as rf:
+                        lines = [ln for ln in rf.read().splitlines() if ln.strip()]
+                lines.append(json.dumps(record, ensure_ascii=False))
+                if len(lines) > max_lines:
+                    lines = lines[-max_lines:]
+                with open(path, "w", encoding="utf-8") as wf:
+                    wf.write("\n".join(lines) + "\n")
+            finally:
+                if fcntl:
+                    fcntl.flock(lf, fcntl.LOCK_UN)
+    except Exception:
+        pass
+
+
+def _is_stop_finding(rc: int, out: str, err: str) -> tuple[bool, str]:
+    """绿灯静默、真红留痕（绝不对正常绿色输出或呈现格式发告警）。"""
+    out_s = (out or "").strip()
+    err_s = (err or "").strip()
+    if rc != 0:
+        detail = err_s or out_s or ("exit_code=%d" % rc)
+        return True, detail[:300]
+    if err_s:
+        return True, err_s[:300]
+    if out_s:
+        has_token = any(tok in out_s for tok in _STOP_ANOMALY_TOKENS)
+        has_red_word = bool(re.search(r"\bRED\b", out_s))
+        if has_token or has_red_word:
+            return True, out_s[:300]
+    return False, ""
+
+
+def _record_stop_finding(conv_id: str, child: str, rc: int, summary: str) -> None:
+    ts_str = time.strftime("%Y-%m-%d %H:%M:%S")
+    fid = hashlib.sha1(f"{ts_str}|{conv_id}|{child}|{rc}|{summary}".encode("utf-8")).hexdigest()[:12]
+    _append_jsonl_capped(STOP_FINDINGS_PATH, {
+        "fid": fid,
+        "ts": ts_str,
+        "epoch": int(time.time()),
+        "conv": conv_id,
+        "child": child,
+        "rc": rc,
+        "summary": summary,
+    }, max_lines=500)
+
+
+def _consume_unread_stop_findings(max_age_sec: int = 86400) -> str:
+    """消费最近 24h 内未读 Stop 异常摘要；无异常返回空字符串。"""
+    if not os.path.isfile(STOP_FINDINGS_PATH):
+        return ""
+    try:
+        seen: list[str] = []
+        if os.path.isfile(STOP_FINDINGS_CURSOR_PATH):
+            with open(STOP_FINDINGS_CURSOR_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict) and isinstance(data.get("seen_fids"), list):
+                    seen = [str(x) for x in data["seen_fids"]]
+        seen_set = set(seen)
+        now_ep = int(time.time())
+        unread = []
+        all_fids = []
+        with open(STOP_FINDINGS_PATH, "r", encoding="utf-8", errors="replace") as f:
+            for ln in f:
+                ln = ln.strip()
+                if not ln:
+                    continue
+                try:
+                    rec = json.loads(ln)
+                except Exception:
+                    continue
+                fid = str(rec.get("fid") or "")
+                if not fid:
+                    continue
+                all_fids.append(fid)
+                ep = int(rec.get("epoch") or 0)
+                if fid not in seen_set and (ep == 0 or now_ep - ep <= max_age_sec):
+                    unread.append(rec)
+        if not unread:
+            return ""
+        new_seen = (seen + [r["fid"] for r in unread])[-500:]
+        os.makedirs(os.path.dirname(STOP_FINDINGS_CURSOR_PATH), exist_ok=True)
+        with open(STOP_FINDINGS_CURSOR_PATH, "w", encoding="utf-8") as f:
+            json.dump({"seen_fids": new_seen}, f, ensure_ascii=False)
+        items = "；".join(
+            f"{r.get('child')}(rc={r.get('rc')}): {str(r.get('summary') or '').replace(chr(10), ' ')[:80]}"
+            for r in unread[-3:]
+        )
+        return f"⚠️ [Antigravity Stop 离线审计异常摘要（共 {len(unread)} 条）] {items}"
+    except Exception:
+        return ""
+
+
 def handle_session_start(payload: dict) -> dict:
     msgs = []
     if os.path.exists(CROSSEND_HOOK):
@@ -289,6 +428,10 @@ def handle_session_start(payload: dict) -> dict:
         missing = [p for p in SESSION_ANCHORS if not os.path.exists(p)]
         if missing:
             msgs.append("缺失五层记忆核心锚点：" + ", ".join(missing))
+
+    stop_summary = _consume_unread_stop_findings()
+    if stop_summary:
+        msgs.append(stop_summary)
 
     if msgs:
         return {"injectSteps": [{"systemMessage": {"systemMessage": "\n".join(msgs)}}]}
@@ -332,6 +475,9 @@ def handle_pre_invocation(payload: dict) -> dict:
         return empty
 
     conv_id = str(payload.get("conversationId") or os.environ.get("ANTIGRAVITY_CONVERSATION_ID") or "default")
+    if _is_hook_alert(prompt):
+        _append_log({"event": "PreInvocation", "conv": conv_id, "skipped": "hook_alert"})
+        return empty
     if not MC_ROOT:
         _append_log({"event": "PreInvocation", "conv": conv_id, "error": "memory_center_missing"})
         return {"injectSteps": [{"systemMessage": {"systemMessage": MC_ROOT_ERROR}}],
@@ -343,25 +489,84 @@ def handle_pre_invocation(payload: dict) -> dict:
     _mark_injected(conv_id, p_hash)
 
     child_stdin = json.dumps({"prompt": prompt, "session_id": conv_id}, ensure_ascii=False)
+    runnable = [(name, cmd, env_extra) for name, cmd, env_extra in PRE_HOOKS if os.path.exists(cmd[1])]
+    title_exists = os.path.exists(TITLE_NAMER)
+    results_map: dict[str, tuple[int, str, str, int]] = {}
+
+    # 并发执行只读注入器与标题命名器，最后按 PRE_HOOKS 既定顺序拼装。
+    max_workers = max(1, min(6, len(runnable) + (1 if title_exists else 0)))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
+        fut_map = {
+            pool.submit(_run_child, cmd, child_stdin, extra_env=env_extra): name
+            for name, cmd, env_extra in runnable
+        }
+        title_fut = (
+            pool.submit(_run_child, [sys.executable, TITLE_NAMER], json.dumps(payload, ensure_ascii=False), timeout=3)
+            if title_exists else None
+        )
+        for fut, name in fut_map.items():
+            try:
+                results_map[name] = fut.result()
+            except Exception as exc:
+                results_map[name] = (1, "", str(exc), 0)
+        if title_fut is not None:
+            try:
+                rc_t, _out_t, _err_t, ms_t = title_fut.result()
+            except Exception:
+                rc_t, ms_t = 1, 0
+        else:
+            rc_t, ms_t = None, None
+
     blocks = []
     stats = []
-    for name, cmd, env_extra in PRE_HOOKS:
-        if not os.path.exists(cmd[1]):
-            continue
-        rc, out, _err, ms = _run_child(cmd, child_stdin, extra_env=env_extra)
+    degraded = []
+    ok_cnt = 0
+    for name, _cmd, _env_extra in runnable:
+        rc, out, _err, ms = results_map.get(name, (1, "", "missing", 0))
         ctx = _extract_context_from_child_stdout(out)
+        if rc == 0:
+            ok_cnt += 1
+        elif name in CRITICAL_PRE_HOOKS:
+            degraded.append(name)
         if ctx:
             blocks.append(ctx)
         stats.append({"child": name, "rc": rc, "bytes": len(ctx), "ms": ms})
 
-    if os.path.exists(TITLE_NAMER):
-        rc_t, _out_t, _err_t, ms_t = _run_child([sys.executable, TITLE_NAMER], json.dumps(payload, ensure_ascii=False), timeout=3)
+    if title_exists and rc_t is not None:
         stats.append({"child": "antigravity_title_namer", "rc": rc_t, "ms": ms_t})
 
-    _append_log({"event": "PreInvocation", "conv": conv_id, "stats": stats})
-    if not blocks:
+    prompt_sha1 = hashlib.sha1(prompt.encode("utf-8")).hexdigest()[:12]
+    ts_str = time.strftime("%Y-%m-%d %H:%M:%S")
+    bundle_id = hashlib.sha256(f"{conv_id}|{ts_str}|{prompt_sha1}".encode("utf-8")).hexdigest()[:12]
+    _append_jsonl_capped(UPS_LEDGER_PATH, {
+        "ts": ts_str,
+        "version": "v1.5",
+        "profile": "antigravity",
+        "session_id": conv_id,
+        "bundle_id": bundle_id,
+        "prompt_sha1": prompt_sha1,
+        "providers_total": len(PRE_HOOKS),
+        "providers_ran": len(runnable),
+        "providers_ok": ok_cnt,
+        "critical_degraded": degraded,
+    }, max_lines=2000)
+
+    _append_log({"event": "PreInvocation", "conv": conv_id, "bundle_id": bundle_id, "stats": stats})
+    deg_str = ",".join(degraded) if degraded else "none"
+    header = (
+        f"【UPS 元信息·⛔不进回复】bundle_id={bundle_id} | prompt_sha1={prompt_sha1} | "
+        f"profile=antigravity | providers={ok_cnt}/{len(runnable)}/{len(PRE_HOOKS)} | critical_degraded={deg_str}"
+    )
+    parts = [header]
+    if degraded:
+        parts.append(f"⚠️ [Antigravity PreInvocation critical_degraded]: {','.join(degraded)}")
+    stop_summary = _consume_unread_stop_findings()
+    if stop_summary:
+        parts.append(stop_summary)
+    if not blocks and not degraded and not stop_summary:
         return empty
-    merged = "\n\n".join(blocks)
+    parts.extend(blocks)
+    merged = "\n\n".join(parts)
     return {"injectSteps": [{"systemMessage": {"systemMessage": merged}}], "terminationBehavior": ""}
 
 
@@ -512,8 +717,11 @@ def handle_stop(payload: dict) -> dict:
             continue
         if name != "rule_three_layer_guard" and not (cc_path and rec_count > 0):
             continue
-        rc, out, _err, ms = _run_child(cmd, child_stdin, extra_env=env_extra)
-        stats.append({"child": name, "rc": rc, "bytes": len(out), "ms": ms})
+        rc, out, err, ms = _run_child(cmd, child_stdin, extra_env=env_extra)
+        is_bad, summary = _is_stop_finding(rc, out, err)
+        if is_bad:
+            _record_stop_finding(conv_id, name, rc, summary)
+        stats.append({"child": name, "rc": rc, "bytes": len(out), "ms": ms, "finding": is_bad})
 
     _append_log({"event": "Stop", "conv": conv_id, "has_transcript": bool(cc_path), "records": rec_count, "stats": stats})
     return {}
@@ -528,7 +736,7 @@ def _selftest() -> int:
             "BULUOTUO_RUNTIME_PATHS", "BULUOTUO_SKILLS_DIR", "DONGLINGZ_SLICES_DIR",
             "SKILL_ROOTS_EXTRA", "DOENGLINGZ_SRC", "DOENGLINGZ_LEVEL_SRC",
             "TSL_VERIFY_CACHE", "TRANSCRIPT_EVENT_LOG", "UU_TARGET", "UU_STATE",
-            "UU_HEARTBEAT",
+            "UU_HEARTBEAT", "HOOK_PROTOCOL_TEST",
         )
     }
     try:
@@ -613,6 +821,7 @@ def _selftest() -> int:
             os.environ["SKILL_ROOTS_EXTRA"] = os.path.join(mc, "技能配置")
             os.environ["TSL_VERIFY_CACHE"] = os.path.join(td, "tsl_cache")
             os.environ["TRANSCRIPT_EVENT_LOG"] = os.path.join(td, "tx_events.jsonl")
+            os.environ["HOOK_PROTOCOL_TEST"] = "1"
             _configure_runtime()
 
             # 配置根优先级、MC 声明解析、派生路径与新增脚本候选。
@@ -633,9 +842,17 @@ def _selftest() -> int:
             assert BULUOTUO_SKILLS_DIR == os.path.join(mc, "技能配置")
             sc_probe = os.path.join(mc, "脚本中心", "__agy_adapter_probe__.py")
             dev_probe = os.path.join(mc, "数字分身", "devtools", "__agy_adapter_probe__.py")
+            sub_probe = os.path.join(mc, "脚本中心", "分身", "__agy_adapter_sub__.py")
+            flat_probe = os.path.join(mc, "脚本中心", "__agy_adapter_sub__.py")
             put(sc_probe, "")
             put(dev_probe, "")
+            put(sub_probe, "")
+            put(flat_probe, "")
             assert _resolve_script("__agy_adapter_probe__.py") == sc_probe
+            assert _resolve_script("__agy_adapter_sub__.py", "分身") == sub_probe
+            os.unlink(sub_probe)
+            assert _resolve_script("__agy_adapter_sub__.py", "分身") == flat_probe
+            os.unlink(flat_probe)
             os.unlink(sc_probe)
             assert _resolve_script("__agy_adapter_probe__.py") == dev_probe
 
@@ -683,13 +900,42 @@ def _selftest() -> int:
             assert isinstance(s_res, dict)
             assert "未声明记忆中心" not in json.dumps(s_res, ensure_ascii=False)
 
-            # 2. PreInvocation (invocationNum=0 match + doenglingz_inject_prompt, invocationNum=1 skip)
+            # 2. PreInvocation (hook_alert skip + invocationNum=0 ordering/bundle + invocationNum=1 skip + critical_degraded)
+            alert_res = handle_pre_invocation({"conversationId": "t-alert", "invocationNum": 0, "lastUserInput": "[档位对账告警] test"})
+            assert alert_res["injectSteps"] == [], "告警续轮应跳过 PreInvocation 注入"
+            assert not os.path.isfile(UPS_LEDGER_PATH), "告警续轮不应写入 ups_aggregator_ledger"
+
             p_res = handle_pre_invocation({"conversationId": "t-pre-1", "invocationNum": 0, "lastUserInput": "帮我修改配置文件并核对行数"})
             assert "injectSteps" in p_res and len(p_res["injectSteps"]) == 1
             injected_text = p_res["injectSteps"][0]["systemMessage"]["systemMessage"]
+            assert injected_text.startswith("【UPS 元信息·⛔不进回复】bundle_id="), "PreInvocation 应带 UPS bundle_id 头"
             assert "童灵·D1" in injected_text, "PreInvocation 应包含 doenglingz_inject_prompt D1 注入"
+            if "位置" in injected_text or "检索" in injected_text:
+                assert injected_text.index("童灵·D1") >= 0
+            assert os.path.isfile(UPS_LEDGER_PATH), "应写入 ups_aggregator_ledger.jsonl"
+            ledger_rows = [json.loads(x) for x in open(UPS_LEDGER_PATH, encoding="utf-8").read().splitlines() if x.strip()]
+            assert any(r.get("session_id") == "t-pre-1" and r.get("bundle_id") for r in ledger_rows)
             p_skip = handle_pre_invocation({"conversationId": "t-pre-1", "invocationNum": 1, "lastUserInput": "帮我修改配置文件并核对行数"})
             assert p_skip["injectSteps"] == []
+
+            # critical_degraded + Stop findings surfacing & cursor deduplication
+            saved_pre_hooks = list(PRE_HOOKS)
+            try:
+                bad_script = os.path.join(td, "bad_critical.py")
+                put(bad_script, "import sys\nsys.exit(2)\n")
+                PRE_HOOKS[:] = [("rule_fragment_inject", [sys.executable, bad_script], {})]
+                deg_res = handle_pre_invocation({"conversationId": "t-deg", "invocationNum": 0, "lastUserInput": "触发关键降级测试"})
+                deg_text = deg_res["injectSteps"][0]["systemMessage"]["systemMessage"]
+                assert "critical_degraded" in deg_text and "rule_fragment_inject" in deg_text
+            finally:
+                PRE_HOOKS[:] = saved_pre_hooks
+
+            _record_stop_finding("t-stop-f", "doenglingz_guard", 1, "🔴 模拟守护异常")
+            assert os.path.isfile(STOP_FINDINGS_PATH)
+            s_find_1 = handle_session_start({"conversationId": "t-find-1", "workspacePaths": []})
+            assert "Stop 离线审计异常摘要" in json.dumps(s_find_1, ensure_ascii=False)
+            s_find_2 = handle_session_start({"conversationId": "t-find-2", "workspacePaths": []})
+            assert "Stop 离线审计异常摘要" not in json.dumps(s_find_2, ensure_ascii=False), "同一异常不应重复刷屏"
 
             # 3. PostToolUse (reading requires_twin_on_duty skill promotes to D3)
             gb_skill = os.path.join(BULUOTUO_SKILLS_DIR, "growth-box", "SKILL.md")
@@ -733,7 +979,7 @@ def _selftest() -> int:
             assert os.path.isfile(os.path.join(cfg, "doenglingz_guard_state_antigravity.json"))
             assert os.path.isfile(os.path.join(cfg, "doenglingz_level_declare_state.json"))
 
-        print("antigravity_hook_adapter selftest OK (isolated runtime_paths + SessionStart + PreInvocation + PostToolUse + Stop 10-hook chain)")
+        print("antigravity_hook_adapter selftest OK (isolated runtime_paths + SessionStart + PreInvocation[concurrent/bundle/alert/degraded] + PostToolUse + Stop 11-hook chain[findings])")
         return 0
     finally:
         for k, v in env_backup.items():

@@ -1,3 +1,32 @@
+### v3.20.2 — 2026-11-29（端用户不可达路径声明根治）
+
+- **病根**：v3.20.1 在发布自包含依赖节补登 `changelog_guard.sh` 等作者侧工具路径，却未在同节声明“未随包分发／端用户 N/A”，被 `platform_compat` 正确判为两条端用户不可达承诺。
+- **改法**：依赖清单后补作者侧边界声明，明确 `changelog_guard.sh`、`git_commit_safe.sh`、`guard_invocation_logger.py` 未随本安装包分发，端用户缺失时按 N/A 跳过，不得判失败；SKILL.md 与触发测试版本同步 3.20.2。
+- **验证**：`platform_compat` 承诺路径可达性须转绿；日志写入主流程与门禁判据零改动。
+- **回滚**：`记忆琥珀/技能升级备份/system-logger_20261129_2153/`。
+
+### v3.20.1 — 2026-11-29（git_commit_safe 真源路径＋自包含声明补全）
+
+- **路径根治**：`scripts/systemlog_watch.sh` 的提交器由错误的 `脚本中心/守卫/git_commit_safe.sh` 候选改为现行唯一真源 `脚本中心/git_commit_safe.sh`；`references/沿革与依赖存档.md` 同路径同步。
+- **自包含声明**：`SKILL.md` 的发布自包含依赖节补登记 `append_log_entry.py` 的 changelog_guard 现行路径与旧路回退候选，以及 watch 的 git_commit_safe 真源，避免自包含体检把真实宿主依赖误报为漏登。
+- **版本**：SKILL.md 3.20.0→3.20.1；日志写入主流程与门禁判据零改动。
+
+### v3.20.0 — 2026-11-28（完成回复框根治·跨端共享 Skill）
+
+- **驱动**：你追问「以前系统日志完成回复有个框，为什么现在没了」。实盘确认 `flow-write.md` 模板要求 `diff` 代码框，但 `append_log_entry.py` stdout 只产裸内容；AI 把“逐字 relay”误执行成“连框一起去掉”，令牌验签只验内容不验框，所以流程显示全绿但框已丢失。
+- **根治**：代码框构造权收归脚本。`append_log_entry.py` 默认 stdout 输出完整 `diff` 代码框，AI 只复制 stdout；新增 `--raw` 仅作机器兼容逃生口。`--verify-reply` 默认要求“完整 diff 框 + 合法令牌”，缺框即 exit 1；`--allow-raw` 兼容旧回复验签。
+- **跨端风险**：Qoder CN、Qoder Desktop、WorkBuddy 的 `skills/system-logger` 均软链到同一 `技能配置/system-logger/` 真源，凡使用该 Skill 的端都有同类风险；本次改真源后共同生效，不需各端分别修。
+- **同类扫描**：已扫 `append_log_entry.py` 输出/验签、`flow-write.md` 模板、`eval-set.md` 与三端软链，未发现第二套验证块生成器；发布库历史副本不代改，按既有发布同步机制更新。
+- **测试**：新增 `tests/test_verify_block.py` 8 例（默认带框/raw 裸块/合法令牌/缺框/allow-raw 兼容/坏令牌/缺令牌），`run_gate_selftest.sh` 扩为门禁 7 例 + 回复框 8 例双回归。
+- **回滚**：`记忆琥珀/system-logger-reply-box-20261128/`。
+
+### v3.19.11 — 2026-11-28（路由假阳性根治·Qoder Desktop）
+
+- **驱动**：真实原话「你看一下系统日志」被 `system-logger` 裸名词强命中，注入层下发「请调用该 Skill 执行（不要绕过）」；审计层又把回复中的「系统日志」名词误当执行证据。根因是触发面把“提到日志”等同于“要求写日志”。
+- **改动**：description 与触发命令表删除裸 `系统日志/任务日志` 强触发，只保留写入、更新、追加、做日志与月度蒸馏动作；明确仅查看、读取、查阅或分析既有日志不启动写入流程。`tests/trigger-positive.md` 7 例、`trigger-negative.md` 8 例同步升级，负例含真实原话。
+- **验证**：路由强命中保留显式写入动作；只读查询最多走弱候选，不得下发强命令；审计只认真实 Skill 调用或启动横幅。脚本零改动，判级 patch。
+- **回滚**：`记忆琥珀/qoder-desktop-路由与回复规则-20261128/system-logger-*`。
+
 ### v3.19.10 — 2026-11-01（WB端反哺 A/D 类收口批）
 
 - **2026-11-26 补充（references 实现细则·不抬 SKILL 主版本）**：`references/monthly-distillation.md` 数据层新增「系统税率（治理vs产出）」统计口径（月度对比系统治理维护占比 vs 外部创作/项目产出占比，同步记录活跃守卫数与常驻规则字节，连续两月治理 >60% 亮红灯刹车）；按《变更回流映射表》§二属 `references/` 实现级改动，仅记本 CHANGELOG 与 `system-logger设计哲学/03-进度看板.md` v1.6.1，不进中央变更账。

@@ -29,10 +29,10 @@ Google Antigravity 端（App 2.0 / IDE / CLI 共享 `~/.gemini/` 体系）适配
 
 1. **`rules/*.md` 强制 `trigger:`**：仅认 `trigger: always_on | model_decision | glob | manual`，写入 `alwaysApply: true` 会被 Antigravity 静默丢弃；单件须 `< 24,000` 字节，常驻总预算共享 `20,000 tokens`。
 2. **`skills.json` 原生多路径白名单**：不走逐件软链（与内置 Skill 天然隔离），通过 `include_only` 白名单常驻核心记忆 Skill，其余走按需读取。
-3. **Hook 协议统一翻译**：Antigravity 原生 6 事件使用 camelCase protojson + `injectSteps` JSON 契约，且无 `UserPromptSubmit` / `Skill` 事件，由 `antigravity_hook_adapter.py` 统一承接：
-   - `PreInvocation(invocationNum==0)` → 5 共享注入器 + 标题命名器
+3. **Hook 协议统一翻译**：Antigravity 原生 6 事件使用 camelCase protojson + `injectSteps` JSON 契约，且无 `UserPromptSubmit` / `Skill` 事件，由 `antigravity_hook_adapter.py` v1.5 统一承接：
+   - `PreInvocation(invocationNum==0)` → 过 `is_hook_alert` 过滤告警续轮后，并发执行 5 共享注入器 + 标题命名器，按「档位→铁律→路由→知识」排序输出，写 `bundle_id` 到 `ups_aggregator_ledger.jsonl` 并显形关键降级
    - `PostToolUse(read_file|view_file SKILL.md)` → 技能升档事件腿（对 `0 < EndLine <= 35` 纯头部/YAML 审计节流跳过）
-   - `Stop` → 10-hook 审计与分身守护链（fail-open 恒 exit 0）
+   - `Stop` → 11-hook 审计与分身守护链（含 `tsl_tree_hook` 只验不产；绿灯静默、真红落 `agy_stop_findings.jsonl` 在下次会话提示；fail-open 恒 exit 0）
 
 ## 退出码
 

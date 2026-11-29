@@ -146,6 +146,13 @@ syspath() { # 名 → 端内真实落点（F3 审查归正 2026-10-19：按 capa
   case "$_v" in
     ""|null) printf '%s' "$1" ;;
     "~/"*)   printf '%s' "${_v/#\~/$HOME}" ;;
+    user-profile://*)
+      # 2026-11-29 WB 落点迁移修正：宿主用户档子目录（glob 读本端 capability 声明·多候选取最近·零命中回落配置根）
+      _gp="$(grep -m1 'system_file_profile_glob:' "$CAPFILE" 2>/dev/null | sed 's/^[^:]*:[[:space:]]*//; s/"//g; s/[[:space:]]*#.*$//')"
+      _gp="${_gp:-user-*-personal}"
+      _pf="$(ls -dt "$CONFIG_ROOT"/${_gp} 2>/dev/null | head -1)"
+      [ -d "$_pf" ] || _pf="$CONFIG_ROOT"
+      printf '%s/%s' "$_pf" "${_v#user-profile://}" ;;
     platform://*|*::*|app/*) printf 'NONFILE:%s' "$_v" ;;
     /*)      printf '%s' "$_v" ;;
     *)       printf '%s/%s' "$CONFIG_ROOT" "$_v" ;;
@@ -449,7 +456,7 @@ python3 "<安装包根>/questionnaire_sync_check.py" --answer "$MC/.install/问�
 | Agent B 盲审 | ✅ 独立通过 |
 | 总体状态 | ✅ 就绪 |
 
-> 记忆系统名称：五层记忆系统 布洛陀 2.2.15
+> 记忆系统名称：五层记忆系统 布洛陀 2.2.33
 > 安装时间：YYYY-MM-DD
 
 ---

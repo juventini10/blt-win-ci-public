@@ -17,19 +17,27 @@ run_py() { env -u PYTHONHOME -u PYTHONPATH python3 "$@"; }
 #   而安装器 ①生成脚本中心 是**平铺**复制到 <MC>/脚本中心/ 根（子目录层级不交付），
 #   端用户机上这些路径必 FileNotFoundError；作者机上又确实存在子目录布局——单边写死两边必坏一边。
 #   修法＝先解析 MC 根（env 优先），再按「子目录 → 平铺」双候选回落，两边同时成立；⛔不猜、找不到就显形。
-_self_mc() {  # 自定位：本件位于 <MC>/脚本中心/[子目录]/ ⇒ 上溯 1~2 级即 MC（⛔不写死记忆中心名·两端同构）
-  local d="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)" a b
-  for a in "$d/../.." "$d/.."; do
-    b="$(cd "$a" 2>/dev/null && pwd)" || continue
-    [ -d "$b/脚本中心" ] && { printf '%s\n' "$b"; return 0; }
+_self_mc() {  # 按脚本真实路径向上找名为 脚本中心 的目录，取其父目录
+  local d
+  d="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || return 1
+  while [ "$d" != "/" ]; do
+    [ "$(basename "$d")" = "脚本中心" ] && { dirname "$d"; return 0; }
+    d="$(dirname "$d")"
   done
   return 1
 }
 MC_ROOT="${MEMORY_CENTER:-${BULUOTUO_MC:-$(_self_mc || true)}}"
-if [ -z "$MC_ROOT" ]; then
-  echo "[panel_live_watch][FATAL] 未定位记忆共享中心根（env MEMORY_CENTER/BULUOTUO_MC 未设且自定位失败）⇒ 退出，⛔不猜路径" >&2
+if [ -z "$MC_ROOT" ] || [ "${MC_ROOT#/}" = "$MC_ROOT" ]; then
+  echo "[panel_live_watch][FATAL] 记忆共享中心根必须为绝对路径（env MEMORY_CENTER/BULUOTUO_MC 未设且自定位失败）⇒ 退出，⛔不猜路径" >&2
   exit 3
 fi
+LOG="$MC_ROOT/脚本中心/logs/panel_live_watch.log"
+
+if [ "${1:-}" = "--probe" ]; then
+  printf 'MC_ROOT=%s\nLOG=%s\n' "$MC_ROOT" "$LOG"
+  exit 0
+fi
+
 resolve_py() {  # $1=子目录相对路径（作者机布局） $2=文件名（端用户机平铺布局）
   local sub="$1" base="$2" cand
   for cand in "$MC_ROOT/脚本中心/$sub/$base" "$MC_ROOT/脚本中心/$base"; do
@@ -52,7 +60,6 @@ MERGE_PY="$MC_ROOT/可视化呈现/scripts/merge_collision_viz.py"
 # 2026-10-26 五环节环P3：认知盲区轴模块同病同治——重渲染覆盖HTML，注入器必须同链补跑（幂等·重复安全）
 MERGE2_PY="$MC_ROOT/可视化呈现/scripts/merge_suspend_axis.py"
 MERGE3_PY="$MC_ROOT/可视化呈现/scripts/merge_twin_axis.py"
-LOG="$MC_ROOT/脚本中心/logs/panel_live_watch.log"
 
 mkdir -p "$(dirname "$LOG")"
 
@@ -63,16 +70,14 @@ WATCH=(
   "$HOME/.workbuddy-ai/settings.json"
   "$HOME/.qoder-cn/settings.json"
   "$HOME/.qoder/settings.json"
-  "[记忆共享中心]/脚本中心/布洛陀脚本架构设计哲学/01-脚本架构设计通用规范.md"
-  "[记忆共享中心]/脚本中心/布洛陀脚本架构设计哲学/04-跨端接入指南.md"
-  "[记忆共享中心]/自定义层/待完成工作/okr_quarter.json"
-  # 2026-11-03 路径同源回扫：13件py写读已统一归位 脚本中心/logs/runtime（2026-10-23症状修复就此回调）；
-  # 旧目录监听已摘——同一施工窗内 mavis-trash 处置旧目录（登记已摘再删·C0055），尾巴数据已并入新目录
-    "[记忆共享中心]/脚本中心/logs/runtime/"
-  "[记忆共享中心]/成长箱/免疫复发记录.md"
-  "[记忆共享中心]/成长箱/experience/规范反哺日志.md"
-  "[记忆共享中心]/变更日志.md"
-  "[记忆共享中心]/脚本中心/logs/"
+  "$MC_ROOT/记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/01-脚本架构设计通用规范.md"
+  "$MC_ROOT/记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/04-跨端接入指南.md"
+  "$MC_ROOT/自定义层/待完成工作/okr_quarter.json"
+  "$MC_ROOT/脚本中心/logs/runtime/"
+  "$MC_ROOT/成长箱/免疫复发记录.md"
+  "$MC_ROOT/成长箱/experience/规范反哺日志.md"
+  "$MC_ROOT/变更日志.md"
+  "$MC_ROOT/脚本中心/logs/"
 )
 
 echo "[panel_live_watch] 启动 $(date '+%Y-%m-%d %H:%M:%S')" >> "$LOG"

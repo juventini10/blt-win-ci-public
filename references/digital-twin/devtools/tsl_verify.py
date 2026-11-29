@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# TRUTH_OF: 脚本中心/tsl_verify.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
+# TRUTH_OF: 脚本中心/分身/tsl_verify.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 # -*- coding: utf-8 -*-
 """tsl_verify.py — TSL 验证清单机械核验器（v0.3·2026-09-23 全层化·皮叔令「TSL必须0出错显示·机械保底·禁美化」）
 
@@ -18,7 +18,7 @@ v0.3 变更（构造权移交扩面 L7→L0-L7）：
 try:
     import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
-import os, sys, argparse, datetime, re, subprocess, hashlib
+import os, sys, argparse, datetime, re, subprocess, hashlib, json
 BASE = os.environ.get("BULUOTU_BASE") or os.path.expanduser("[记忆共享中心]")
 #   ^ 2026-09-27 测试缝（D35 缺口补齐）：锚点根可整根重定向，自测夹具⛔不得写进真档案
 QCN_RULES = os.path.expanduser("~/.qoder-cn/rules")
@@ -58,7 +58,7 @@ GUARD_STATE = os.path.join(os.environ.get("WORKBUDDY_CONFIG_DIR") or os.path.exp
                            "doenglingz_guard_state.json")
 CACHE = os.environ.get("TSL_VERIFY_CACHE") or os.path.expanduser("~/.cache/tsl_verify")   # env=测试隔离缝（对齐 closeout 同名先例·守卫规范 §3.9）
 W3_LEDGER = os.path.join(BASE, "脚本中心/logs/runtime/w3_inject_ledger.jsonl")  # 2026-10-07 W3根治：读侧对齐写侧(doenglingz_inject_prompt L489)——写读分根即假红
-__version__ = "v0.11.15"  # v0.11.15（2026-11-16·Trae CN·你根治令「TSL⛔再不开单独补贴轮」）：落账前置·呈现后置——原序 print(树)→stamps.log/树档写入，stdout 被 |tail/|head 截断时 SIGPIPE 杀进程、账灭、closeout 判 stamp-unverifiable、逼出 relay 补贴轮（实证=本端 stamp 4c94a95d 案；同型判例=系统日志11-13行177 QD端②SIGPIPE根因+「勿接截断管道」纪律——纪律靠自觉会再犯，反转次序把账灭降级为仅显示灭）。对抗验证：| head -1 截断跑法下 stamps.log +1、树档在盘；self-test 全过+变异双抓。上版 v0.11.14（2026-11-11·Qoder Desktop·童灵广授权轮·drafts 补丁二/四落地）：L7-1 计数单位由「行」改「卡身份」——旧实现 `pat` 捕获组使 ids 塌缩成日期串＋"任意行含 id"＋`range(i-2,i+10)` 前向窗口三处相乘，把卡正文的交叉引用与 `.bak` 副本都算成新立卡（2026-11-11 全天实盘：旧=21 行命中／新=14 张真卡，且旧含一张 11-06 卡冒用当日时刻）；修法=按 `^#{2,4} [ID]` 切块（与 J4 条目血缘同一身份判据·指令§6.1）逐块读本块 Logged，再按卡 ID 收敛。同轮 L7-2 归因更正：E0 已扫且积压>0 时状态仍 NO-GO（⛔按原备料改判 GO＝洗掉该显形的账），只把措辞从"未扫未反哺"改回"E0已扫N次·积压M条未消化"。本层此前在 --self-test 里**零夹具**（learnings 目录建而不写）＝双计病能活到今天的根因，故补 S11a-d（同一夹具旧实现实得 6／新实现 2）＋S9d/e（归因措辞的正反两腿，⛔无凭证时不得冒称已扫）→ 25/25＋变异被抓。上版 v0.11.13（2026-11-03·MiniMax Code 端·月度蒸馏轮收口）：L5 守卫台账读面改候选集（_guard_state_files）——旧读端写死 ~/.workbuddy/doenglingz_guard_state.json ⇒ 新端写 ~/.minimax/doenglingz_guard_state_minimaxcode.json ⇒ 本端「守卫当轮行」主判据恒读不到 ⇒ 本端 L5 恒 🔴（读面与写面分根·与 v0.11.6 L3 侧同源、当年只修 L3 侧漏 L5 侧，本次补齐）；实证：修前 env 覆盖探针复跑 L5 由 🔴 转 ✅，修后常规跑法直接 ✅。台账行自带 session_id ⇒ 按会话匹配端无关 ⇒ 只增可见性不造行。上上版 v0.11.11：since 校验/树渲染不变（stamps.log/树档写入的 except 静默吞改 Fail-Loud·self-test 17/17 无回归）。
+__version__ = "v0.11.16"  # v0.11.16（2026-11-29·Qoder CN·TSL round 绑定）：新增 session/bundle/round_id 元数据与原子 tsl_round.json，完整 stdout 哈希随树落账；Qoder CN 由 tsl_emit 单生产者，Stop 只验不产。前值 v0.11.15。  # v0.11.15（2026-11-16·Trae CN·你根治令「TSL⛔再不开单独补贴轮」）：落账前置·呈现后置——原序 print(树)→stamps.log/树档写入，stdout 被 |tail/|head 截断时 SIGPIPE 杀进程、账灭、closeout 判 stamp-unverifiable、逼出 relay 补贴轮（实证=本端 stamp 4c94a95d 案；同型判例=系统日志11-13行177 QD端②SIGPIPE根因+「勿接截断管道」纪律——纪律靠自觉会再犯，反转次序把账灭降级为仅显示灭）。对抗验证：| head -1 截断跑法下 stamps.log +1、树档在盘；self-test 全过+变异双抓。上版 v0.11.14（2026-11-11·Qoder Desktop·童灵广授权轮·drafts 补丁二/四落地）：L7-1 计数单位由「行」改「卡身份」——旧实现 `pat` 捕获组使 ids 塌缩成日期串＋"任意行含 id"＋`range(i-2,i+10)` 前向窗口三处相乘，把卡正文的交叉引用与 `.bak` 副本都算成新立卡（2026-11-11 全天实盘：旧=21 行命中／新=14 张真卡，且旧含一张 11-06 卡冒用当日时刻）；修法=按 `^#{2,4} [ID]` 切块（与 J4 条目血缘同一身份判据·指令§6.1）逐块读本块 Logged，再按卡 ID 收敛。同轮 L7-2 归因更正：E0 已扫且积压>0 时状态仍 NO-GO（⛔按原备料改判 GO＝洗掉该显形的账），只把措辞从"未扫未反哺"改回"E0已扫N次·积压M条未消化"。本层此前在 --self-test 里**零夹具**（learnings 目录建而不写）＝双计病能活到今天的根因，故补 S11a-d（同一夹具旧实现实得 6／新实现 2）＋S9d/e（归因措辞的正反两腿，⛔无凭证时不得冒称已扫）→ 25/25＋变异被抓。上版 v0.11.13（2026-11-03·MiniMax Code 端·月度蒸馏轮收口）：L5 守卫台账读面改候选集（_guard_state_files）——旧读端写死 ~/.workbuddy/doenglingz_guard_state.json ⇒ 新端写 ~/.minimax/doenglingz_guard_state_minimaxcode.json ⇒ 本端「守卫当轮行」主判据恒读不到 ⇒ 本端 L5 恒 🔴（读面与写面分根·与 v0.11.6 L3 侧同源、当年只修 L3 侧漏 L5 侧，本次补齐）；实证：修前 env 覆盖探针复跑 L5 由 🔴 转 ✅，修后常规跑法直接 ✅。台账行自带 session_id ⇒ 按会话匹配端无关 ⇒ 只增可见性不造行。上上版 v0.11.11：since 校验/树渲染不变（stamps.log/树档写入的 except 静默吞改 Fail-Loud·self-test 17/17 无回归）。
 #   v0.11.10（2026-10-24·Qoder Desktop·L3 声明台账读写同源根治）：
 #     写端：Qoder Stop 补挂 doenglingz_level_declare_guard.py（配置根=$HOME/.qoder）；
 #     读端：_declare_src_match 加 qoderdesktop→{qoder,qoderdesktop} 别名——旧等值比较
@@ -713,6 +713,10 @@ def main():
     #  肇事端归属判不了（脚本 L114 注释自承盲区）。加字段后「谁产的树」可机械归因，
     #  为候选2（哈希全文 diff）/候选3（去 relay 化）铺路。缺省=unknown（⛔不猜端名，宁可显式未知）。
     ap.add_argument("--src", default="unknown", help="生产者端名（如 workbuddy/qodercn/traework）·写入 stamps.log 归因字段")
+    ap.add_argument("--bundle", default=os.environ.get("TSL_ROUND_BUNDLE", ""),
+                    help="当前 UPS bundle_id；与 session/round_id 一起写入原子 round artifact")
+    ap.add_argument("--round-id", default=os.environ.get("TSL_ROUND_ID", ""),
+                    help="当前 round 唯一标识；Qoder CN 默认取 UPS bundle_id")
     # 自测先于 parse：--since 是必填项，自测不需要它（⛔不为了跑测试编一个假 since）
     if "--self-test" in sys.argv:
         return _self_test()
@@ -798,6 +802,7 @@ def main():
     #   本反转把"管道截断杀进程"从**账灭**降级为**仅显示灭**：stamps.log/树档先落盘，之后 stdout
     #   无论被 |tail/|head 怎么截，closeout 对账对象已在盘，不再逼单独 relay 补贴轮（=皮叔 11-16 根治令）。
     _ledger_err = None
+    _round_err = None
     _detail_path = None
     try:
         os.makedirs(CACHE, exist_ok=True)
@@ -825,12 +830,43 @@ def main():
         #   （守卫按 stamps.log 判 relay ⇒ 静默失败被升级成「伪造凭证级」假告警·§3.5 崩溃即静默同族）。
         _ledger_err = _e
     # —— 以下为纯呈现层：从此处起 stdout 被截不影响任何账（v0.11.15）——
-    print("\n".join(out))
     if _detail_path:
         out.append("📄 明细（长判据全文·不在树里）：%s" % _detail_path)
-        print(out[-1])   # 只补一行指针；整棵树已在前面 print 过，⛔不重复打第二遍
+    full_stdout = "\n".join(out)
+    # v0.11.16 round 绑定：完整 stdout 与树分别哈希，session/bundle/round_id 同体落盘。
+    sid = str(a.session or os.environ.get("TSL_ROUND_SESSION", "")).strip()
+    bid = str(a.bundle or os.environ.get("TSL_ROUND_BUNDLE", "")).strip()
+    rid = str(a.round_id or os.environ.get("TSL_ROUND_ID", "") or bid or sid or stamp).strip()
+    if sid or bid or a.round_id or os.environ.get("TSL_ROUND_PATH"):
+        if not (sid and bid and rid):
+            _round_err = "round 绑定不完整：session/bundle/round_id 必须同时非空"
+        else:
+            try:
+                rp = os.environ.get("TSL_ROUND_PATH") or os.path.join(CACHE, "tsl_round.json")
+                art = {
+                    "round_id": rid, "session_id": sid, "bundle_id": bid,
+                    "since": a.since, "stamp": stamp,
+                    "stdout_sha256": hashlib.sha256(full_stdout.encode("utf-8")).hexdigest(),
+                    "tree_sha256": hashlib.sha256("\n".join(tree).encode("utf-8")).hexdigest(),
+                    "full_stdout": full_stdout,
+                    "created_at": datetime.datetime.now().isoformat(timespec="seconds"),
+                    "producer": a.src,
+                    "bundle_source": os.environ.get("TSL_ROUND_BUNDLE_SOURCE", "ups"),
+                }
+                os.makedirs(os.path.dirname(rp), exist_ok=True)
+                tmp = rp + ".tmp.%d" % os.getpid()
+                with open(tmp, "w", encoding="utf-8") as _f:
+                    json.dump(art, _f, ensure_ascii=False, indent=2)
+                    _f.flush(); os.fsync(_f.fileno())
+                os.replace(tmp, rp)
+            except Exception as _e:
+                _round_err = _e
+    print(full_stdout)
     if _ledger_err is not None:
         print("⚠️ [tsl_verify] 凭证落账失败（stamps.log/树档写入异常·本 stamp 将不在册·守卫判 relay 不可对账）：%r" % _ledger_err)
+    if _round_err is not None:
+        print("⚠️ [tsl_verify] round artifact 落账失败：%r" % _round_err)
+        return 2
     return 1 if ng else 0
 
 def _self_test():

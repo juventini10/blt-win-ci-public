@@ -21,9 +21,9 @@ emoji: "🖥️"
 hooks_registration: "setup"      # ③ 由端 setup.sh 单点写 settings.json（安装器跳过·防双写）
 hooks_register_face: "<CFG>/settings.json"   # verify.sh §1.6 逐件三查的**注册面文件**（2026-11-13 新 schema 键·
                             #   见 01-安装包设计通用规范 节点表）。<CFG>=本端 config_root 展开态。
-                            #   ✅ 本端为**逐件直挂**形态（实测证据）：settings.json hooks 键 =
-                            #   6 事件 / 23 条命令条目，逐件名可与 delivered 名单一对一命中
-                            #   （verify --platform qoderdesktop ⇒ 16/16 delivered 全 OK·2026-11-13）。
+                            #   ✅ 本端为 **UPS 单入口 + Stop 逐件直挂**：作者机 settings.json 实挂
+                            #   6 事件 / 22 条命令（含 2 个权限探针）；包内交付 4 事件 / 20 条，
+                            #   两个权限探针明确留 gaps，不冒充装机交付。
                             #   ⛔不由 `settings_json: true` 推断此面——aggregator 型端（如 WorkBuddy）
                             #   同键但 Stop/UserPromptSubmit 由聚合器代发，直读逐件名 = 新假红源。
 setup_dispatch: "setup"          # 显式声明委派端 setup.sh（⛔不写 manual＝不静默不委派）
@@ -35,7 +35,7 @@ capabilities:
                             #   ⇒ 8 件全在场、其中 5 件带 alwaysApply:true、3 件无该字段仍在场
                             #   ⇒ `alwaysApply` **不是**本端全局层注入门（与 qodercn 声明的同键不同义）
   agents_full_inject: true  # ~/.qoder/AGENTS.md 全文注入（实测 global_context 段·与 rules 合并）
-  hooks_event: true         # 注册面 6 事件 / 23 命令条目（settings.json 直读 2026-11-13）；
+  hooks_event: true         # 作者机注册面 6 事件 / 22 命令；包内交付 4 事件 / 20 命令；
                             #   派发面实测 17 类（探针账本）·SubagentStop 已派发（2026-11-11 11:55:27）
                             #   ⇒ ⛔三层口径混用：声明面(文档名册)≠注册面(settings.json)≠派发面(探针实测)
   hook_stdout_inject: true  # UserPromptSubmit stdout → 注入本轮（本端实测注入路由在场）
@@ -77,28 +77,31 @@ system_file_paths:
   MEMORY.md: "MEMORY.md"
   自定义指令: "rules/execution-guidelines.md"
 
-# ─── 条文33 · 端交付面映射（2026-11-13 实盘盘点：注册面 23 条 = UPS 5 + Stop 14 + PreToolUse 1
-#       + SessionStart 1 + PermissionRequest 1 + PermissionDenied 1）───
+# ─── 条文33 · 端交付面映射（2026-11-29 实盘：作者机 6 事件 22 条；包内交付 4 事件 20 条）───
 #   口径：delivered = 装完即得（包内有源·由本端 setup.sh 按实挂形态写入）
-#         gaps      = 本端实盘在挂·包内无承载（advisory·如实可见⛔不判 FAIL）
+#         gaps      = 作者机实挂但刻意不入包的取证件（advisory·如实可见⛔不判 FAIL）
 #   🔴 env/args 两键＝**装机写入的唯一数据源**（setup.sh 逐行消费·⛔不在 bash 里另抄一份 ENTRIES）
 #      `<CFG>` 由 setup.sh 替换成本端配置根绝对路径。
-#      env 是**承重**的：KB_HOST/CARD_GUARD_HOST 决定宿主识别，DOENGLINGZ_CONFIG_DIR/WORKBUDDY_CONFIG_DIR
-#      决定分身台账落点（缺=写进 ~/.workbuddy/ = 串端·2026-10-01 端隔离根治同族病）。
-#      ⚠️与作者本机的唯一差异：rule_three_layer_guard 实挂命令体尾还带一段 `2>&1 | grep -E ... || true`
-#      噪声过滤＝cosmetic，⛔入装机面（会把非零退出吞成恒绿=假绿仪器同族）。
+#      UserPromptSubmit 只认 UPS 单入口；6 个 provider 由 ups_aggregator.py 内部编排，
+#      ⛔不得再把 provider 逐件直挂回 settings.json（会重现双注入）。
 hooks_surface:
+  ups:
+    entry: ups_aggregator.py
+    remove_providers:
+      - rule_fragment_inject.py
+      - doenglingz_inject_prompt.py
+      - kb_inject_prompt.py
+      - route_inject_prompt.py
+      - route_miss_feeder.py
+      - qoderdesktop_title_namer.py
   delivered:
-    # —— UserPromptSubmit（本端实挂 5·包可交付 4）——
-    - {script: route_inject_prompt.py, event: UserPromptSubmit, src: references/scripts, loc: route, env: "BULUOTUO_SKILLS_DIR=<CFG>/skills", args: "UserPromptSubmit"}
-    - {script: route_miss_feeder.py, event: UserPromptSubmit, src: references/scripts}
-    - {script: kb_inject_prompt.py, event: UserPromptSubmit, src: references/scripts, env: "KB_HOST=qoder", args: "--hook-protocol=json"}
-    - {script: doenglingz_inject_prompt.py, event: UserPromptSubmit, src: references/digital-twin/devtools, component: twin, env: "DOENGLINGZ_CONFIG_DIR=<CFG> WORKBUDDY_CONFIG_DIR=<CFG>", args: "--src qoderdesktop --hook-protocol=text"}
+    # —— UserPromptSubmit（1·UPS 单入口）——
+    - {script: ups_aggregator.py, event: UserPromptSubmit, src: references/scripts, env: "DOENGLINGZ_CONFIG_DIR=<CFG> WORKBUDDY_CONFIG_DIR=<CFG>", args: "UserPromptSubmit --profile qoderdesktop --hook-protocol=text"}
     # —— PreToolUse（1）——
     - {script: doenglingz_skill_onduty_tier_promote.py, event: PreToolUse, src: references/digital-twin/devtools, component: twin, matcher: Skill, env: "DOENGLINGZ_CONFIG_DIR=<CFG> DOENGLINGZ_SRC=qoderdesktop"}
     # —— SessionStart（1）——
     - {script: crossend_guard.py, event: SessionStart, src: references/scripts}
-    # —— Stop（本端实挂 14·包可交付 10）——
+    # —— Stop（17·与作者机逐件同构）——
     - {script: route_unknown_unknown.py, event: Stop, src: references/hooks}
     - {script: audit_search_kb.py, event: Stop, src: references/scripts}
     - {script: route_audit.py, event: Stop, src: references/scripts, args: "--src qoderdesktop"}
@@ -106,22 +109,32 @@ hooks_surface:
     - {script: feedback_detect.py, event: Stop, src: references/scripts}
     - {script: rule_three_layer_guard.py, event: Stop, src: references/scripts, loc: rule, args: "--deliver", note: 铁律硬墙}
     - {script: card_id_guard.py, event: Stop, src: references/scripts, env: "CARD_GUARD_HOST=qoder", args: "hook"}
+    - {script: spec_gate_stophook.sh, event: Stop, src: references/scripts}
     - {script: doenglingz_guard.py, event: Stop, src: references/digital-twin/devtools, component: twin, env: "DOENGLINGZ_CONFIG_DIR=<CFG> WORKBUDDY_CONFIG_DIR=<CFG>", args: "--check --src qoderdesktop"}
     - {script: doenglingz_level_declare_guard.py, event: Stop, src: references/digital-twin/devtools, component: twin, env: "DOENGLINGZ_CONFIG_DIR=<CFG> WORKBUDDY_CONFIG_DIR=<CFG>", args: "--check"}
+    - {script: qoderdesktop_rules_size_guard.py, event: Stop, src: references/scripts}
     - {script: reply_tail_guard.py, event: Stop, src: references/scripts, env: "WORKBUDDY_CONFIG_DIR=<CFG>"}
+    - {script: handoff_label_guard.py, event: Stop, src: references/scripts, env: "WORKBUDDY_CONFIG_DIR=<CFG>"}
+    - {script: delivery_readback_guard.py, event: Stop, src: references/scripts}
+    - {script: suspend_candidate_scan.py, event: Stop, src: references/scripts}
+    - {script: tsl_tree_hook.py, event: Stop, src: references/digital-twin/devtools, env: "DOENGLINGZ_CONFIG_DIR=<CFG> WORKBUDDY_CONFIG_DIR=<CFG> TSL_CONFIG_ROOT=<CFG>"}
+    - {script: tsl_closeout_guard.py, event: Stop, src: references/digital-twin/devtools, env: "DOENGLINGZ_CONFIG_DIR=<CFG> WORKBUDDY_CONFIG_DIR=<CFG> TSL_CONFIG_ROOT=<CFG>"}
   gaps:
-    - {script: qoderdesktop_title_namer.py, event: UserPromptSubmit, note: 端专属标题适配器·**包内无源**（源=脚本中心/内容创作）·qodercn/minimaxcode 同名族件已入包⇒本端待走 mirror_include 脱敏入包}
-    - {script: spec_gate_stophook.sh, event: Stop, note: Skill架构规范变更触发闸·**包内无源**·且其依赖 spec_gate.py 亦未入册⇒入包须整族一起（补棒不替换）}
-    - {script: qoderdesktop_rules_size_guard.py, event: Stop, note: 端专属 rules 体积双口径告警·**包内无源**·判据源=注入通道规范 §四}
-    - {script: handoff_label_guard.py, event: Stop, note: 待你块「裁决类」标签输入锁·**包内无源**·判据真源=growth-box 呈现骨架硬规则7}
-    - {script: delivery_readback_guard.py, event: Stop, note: 收工送达对账腿（原始提问回读）·**包内无源**·读会话 jsonl·含个人路径面须脱敏评估后才可入包}
-    - {script: qoderdesktop_hook_probe.py, event: PermissionRequest, note: 端事件派发探针·**作者侧取证工具**（能力面定谳用）·对位 error_candidate_miner 先例·不入包为设计内}
-    - {script: qoderdesktop_hook_probe.py, event: PermissionDenied, note: 同上（探针在 2 个权限事件面实挂）}
+    - {script: qoderdesktop_hook_probe.py, event: PermissionRequest, note: 端事件派发探针·作者侧取证工具·不入包为设计内}
+    - {script: qoderdesktop_hook_probe.py, event: PermissionDenied, note: 同上（作者机因此为 6 事件 22 条，包内为 4 事件 20 条）}
 
 # ─── 端专属钩子登记（安装器 ② 部署副本 + ③ 由本端 setup.sh 注册·两处同源）───
-#   仅列 ROSTER 全集之外的本端实挂件（ROSTER 已覆盖 14 件，⛔重复声明＝双本账）
+#   仅列 ROSTER 全集之外的本端实挂件（ROSTER 已覆盖件不重复声明）
 #   格式：[event, loc, srcdir, main, deps]
 extra_hooks:
+  - ["UserPromptSubmit", ".", "references/scripts", "ups_aggregator.py", []]
+  - ["UserPromptSubmit", ".", "references/scripts", "qoderdesktop_title_namer.py", ["session_title_utils.py"]]
+  - ["Stop", ".", "references/scripts", "qoderdesktop_rules_size_guard.py", []]
+  - ["Stop", ".", "references/scripts", "handoff_label_guard.py", []]
+  - ["Stop", ".", "references/scripts", "delivery_readback_guard.py", []]
+  - ["Stop", ".", "references/scripts", "spec_gate.py", []]
+  - ["Stop", ".", "references/scripts", "spec_gate_stophook.sh", []]
+  - ["Stop", ".", "references/scripts", "spec_gate_stophook.ps1", []]
   - ["Stop", ".", "references/digital-twin/devtools", "doenglingz_guard.py", []]
   - ["Stop", ".", "references/digital-twin/devtools", "doenglingz_level_declare_guard.py", []]
 
@@ -130,17 +143,17 @@ twin_surface:
   injection:
     - {what: K2 core_slice + L6 恒驻核, carrier: "rules/doenglingz-core.md（本端实体件·由 k2_slice_generator.py 单向生成·⛔包内不带静态分身核·⛔不手抄）"}
     - {what: 域切片 L2-L5 按需装载, carrier: "Skill doenglingz-slice-nav"}
-    - {what: W1 上岗注入, hook: doenglingz_inject_prompt.py（UserPromptSubmit·--src qoderdesktop）}
+    - {what: W1 上岗注入, hook: ups_aggregator.py provider=doenglingz（UserPromptSubmit 单入口·--src qoderdesktop）}
   guards:
     - {what: 守护三查（8要素/试金石/切片新鲜度）, hook: doenglingz_guard.py（Stop·--check --src qoderdesktop）}
     - {what: 档位声明守卫, hook: doenglingz_level_declare_guard.py（Stop·--check）}
     - {what: 岗位触达, hook: doenglingz_skill_onduty_tier_promote.py（PreToolUse matcher=Skill）}
   tsl:
     - {what: TSL 清单注入, hook: tsl_echo_hook.py, note: ⛔本端实盘未挂载·按 gap 显形·不谎称已支持}
-    - {what: TSL 收口, hook: tsl_closeout_guard.py, note: ⛔本端实盘未挂载·按 gap 显形}
-    - {what: TSL 产树, hook: tsl_tree_hook.py, note: ⛔本端实盘未挂载·按 gap 显形}
+    - {what: TSL 收口, hook: tsl_closeout_guard.py, note: Stop 逐件直挂·包内已交付}
+    - {what: TSL 产树, hook: tsl_tree_hook.py, note: Stop 逐件直挂·只验不产·包内已交付}
   gaps:
-    - "分身 TSL 三件（tsl_echo/tsl_closeout/tsl_tree）本端注册面零实挂·2026-11-13 settings.json 直读为证；D3 上岗产树走 relay 脚本 stdout，不靠钩子"
+    - "tsl_echo_hook.py 本端仍未挂载；D3 上岗树由 tsl_emit 单生产，Stop 只验不产"
 
 # ─── 钩子路由（SSOT 指向·不复制矩阵内容·防双本账漂移）───
 hooks_ssot: "[记忆共享中心]/记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/01-脚本架构设计通用规范.md#二·七"

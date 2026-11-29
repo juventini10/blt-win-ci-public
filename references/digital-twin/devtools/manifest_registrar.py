@@ -56,6 +56,7 @@ import argparse
 import subprocess  # v1.2 dev-retire 腿（本行曾因缺失被宽 except 吞成 None·教训=仪器异常宁炸不默）
 
 BASE = os.path.dirname(os.path.abspath(__file__))
+ARCHIVE = os.path.expanduser("[记忆共享中心]")
 # 🆕 2026-10-03 病例①根治（脚本自己 2026-10-02 在版本注释里写了根因·但没修）：
 #   原式 `os.path.join(BASE, "scripts_manifest.json")` 假定 **manifest 与本脚本同目录**。
 #   真源侧（开发工具/）同目录 ⇒ 掩盖；**派生副本侧（脚本中心/）同目录没有 manifest**
@@ -142,17 +143,17 @@ def build_entry_at(full, today):
     域外路径（档案外）直接拒绝，不猜写。
     """
     full = os.path.abspath(os.path.expanduser(full))
-    root = os.path.join(os.path.expanduser("~"), "[记忆共享中心]")
+    root = os.path.expanduser("[记忆共享中心]")
     if not full.startswith(root + os.sep):
         raise ValueError("路径不在 %s/ 内（档案根外·不猜写域外地址）：%s" % (root, full))
     if not os.path.isfile(full):
         raise ValueError("文件不存在 %s" % full)
-    if not (full.endswith(".py") or full.endswith(".sh")):
-        raise ValueError("只收 .py/.sh %s" % full)
+    if not full.endswith((".py", ".sh", ".ps1", ".js", ".mjs", ".cjs")):
+        raise ValueError("只收 .py/.sh/.ps1/.js/.mjs/.cjs %s" % full)
     rel_in_root = os.path.relpath(full, root).replace(os.sep, "/")
     entry = {
         "name": os.path.basename(full),
-        "path": "个人AI档案/" + rel_in_root,
+        "path": full,
         "family": "待分类", "subfamily": None, "form": "按需", "event": None,
         "version": None, "win_entry": False, "sha8": sha8(full), "events": [],
         "deployed_wb": False,
@@ -167,7 +168,7 @@ def build_entry(rel, today):
     full = os.path.join(BASE, rel)
     entry = {}
     entry["name"] = os.path.basename(rel)
-    entry["path"] = os.path.expanduser("[记忆共享中心]/脚本中心/") + rel.replace(os.sep, "/")
+    entry["path"] = os.path.join(os.path.expanduser("[记忆共享中心]/脚本中心"), rel.replace(os.sep, "/"))
     entry["family"] = "待分类"
     entry["subfamily"] = None
     entry["form"] = "按需"
@@ -214,7 +215,7 @@ def plan(manifest_path, settle_minutes=SETTLE_MINUTES, now=None):
         if not is_auto_owned(e):
             continue
         p = e.get("path", "")
-        _dev_root = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "开发工具")  # 2026-10-07修:旧split前缀比较对绝对路径恒不等⇒退役回路死码fail-open,改HOME展开判定
+        _dev_root = os.path.join(ARCHIVE, "开发工具")  # 2026-10-07修:旧split前缀比较对绝对路径恒不等⇒退役回路死码fail-open,改HOME展开判定
         if not p.startswith(_dev_root + os.sep):
             continue
         if not os.path.exists(os.path.join(BASE, os.path.relpath(p, _dev_root))):
@@ -355,7 +356,7 @@ def run_selftest():
 
     def t1():   # 条目形态
         e = build_entry("zzz_probe_fixture", today)
-        assert e["path"] == os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "脚本中心", "zzz_probe_fixture"), e["path"]  # build_entry 本征绝对形态(HOME动态构造·源码无机器名)
+        assert e["path"] == os.path.join(ARCHIVE, "脚本中心", "zzz_probe_fixture"), e["path"]  # build_entry 本征绝对形态(HOME动态构造·源码无机器名)
         assert e["family"] == "待分类" and e["in_package"] is False
         assert e["deployed_wb"] is False and e["events"] == [] and e["event"] is None
         assert set(e.keys()) == set(SCHEMA_KEYS), set(e.keys()) ^ set(SCHEMA_KEYS)
@@ -394,7 +395,7 @@ def run_selftest():
         assert is_auto_owned({"family": "守卫"}) is False
         return 1
     def t5():   # 显式入册：域内脚本机械构造（路径/名/sha8 全由脚本算·⛔不靠 AI 手抄 JSON）
-        root = os.path.join(os.path.expanduser("~"), "[记忆共享中心]")
+        root = os.path.expanduser("[记忆共享中心]")
         d = os.path.join(root, "自定义层", "_registrar_probe")
         os.makedirs(d, exist_ok=True)
         fp = os.path.join(d, "probe_script.py")
@@ -402,7 +403,7 @@ def run_selftest():
             with open(fp, "w") as f:
                 f.write("print(1)\n")
             e = build_entry_at(fp, "2026-09-18")
-            assert e["path"] == "[记忆共享中心]/自定义层/_registrar_probe/probe_script.py", e["path"]  # 同上相对形态
+            assert e["path"] == fp, e["path"]
             assert e["name"] == "probe_script.py" and e["sha8"] == sha8(fp), e
             assert e["family"] == "待分类" and "待补" in e["note"], e["note"]
         finally:                                        # 副作用自清理（§3.0·5 纪律⑤）
@@ -416,7 +417,7 @@ def run_selftest():
         try:
             build_entry_at("/tmp/outside_probe.py", "2026-09-18")
         except ValueError as ex:
-            assert os.path.join(os.path.expanduser("~"), "[记忆共享中心]") in str(ex), ex
+            assert os.path.expanduser("[记忆共享中心]") in str(ex), ex
             return 1
         raise AssertionError("域外路径未被拒绝＝会写出假地址")
     results.append(("T4 盖章判定（只有本器造的条目可被退役回路撤除·手工条目免疫）", 1, t4))
@@ -425,16 +426,16 @@ def run_selftest():
 
     def t7():   # dev-retire 腿夹具（注入假仪器·⛔不碰真 git/真 manifest·v1.2）
         doc = {"scripts": [
-            {"path": "[记忆共享中心]/脚本中心/gone_guard.py"},
-            {"path": "[记忆共享中心]/脚本中心/alive.py"},
-            {"path": "[记忆共享中心]/脚本中心/orphan_x.py"},
+            {"path": os.path.join(ARCHIVE, "脚本中心", "gone_guard.py")},
+            {"path": os.path.join(ARCHIVE, "脚本中心", "alive.py")},
+            {"path": os.path.join(ARCHIVE, "脚本中心", "orphan_x.py")},
         ]}
         fake_alive = lambda x: "alive" in x
         fake_ev = lambda b: ["脚本中心/守卫/gone_guard.py"] if b == "gone_guard.py" else []
         ret, held = dev_retire_plan(doc, alive_fn=fake_alive, evidence_fn=fake_ev,
                                     delete_fn=lambda p: [],
                                     repo_wide_fn=lambda b: 5)  # orphan_x 实体在别处=5·保持"无落点有实体→留"
-        if not ([q for q, _ in ret] == ["[记忆共享中心]/脚本中心/gone_guard.py"] and held == ["[记忆共享中心]/脚本中心/orphan_x.py"]):
+        if not ([q for q, _ in ret] == [os.path.join(ARCHIVE, "脚本中心", "gone_guard.py")] and held == [os.path.join(ARCHIVE, "脚本中心", "orphan_x.py")]):
             raise AssertionError("基础三态错(撤有证据/活不动/无证据保留)")
         ret2, _ = dev_retire_plan(doc, alive_fn=fake_alive, evidence_fn=lambda b: ["x"],
                                   delete_fn=lambda p: [])
@@ -447,19 +448,19 @@ def run_selftest():
         return 1
     results.append(("T7 dev-retire 腿（有证据撤/无证据留报警/仪器未跑成零撤×变异负例×2）", 1, t7))
     def t8():   # v1.3 三态裁级夹具
-        doc = {"scripts": [{"path": "[记忆共享中心]/脚本中心/ghost_a.py"}, {"path": "[记忆共享中心]/脚本中心/ghost_b.py"}]}
+        doc = {"scripts": [{"path": os.path.join(ARCHIVE, "脚本中心", "ghost_a.py")}, {"path": os.path.join(ARCHIVE, "脚本中心", "ghost_b.py")}]}
         ret, held = dev_retire_plan(doc, alive_fn=lambda x: False, delete_fn=lambda p: [],
                                     evidence_fn=lambda b: [], repo_wide_fn=lambda b: 0 if b == "ghost_a.py" else 3)
-        return ([q for q, _ in ret] == ["[记忆共享中心]/脚本中心/ghost_a.py"] and held == ["[记忆共享中心]/脚本中心/ghost_b.py"]
+        return ([q for q, _ in ret] == [os.path.join(ARCHIVE, "脚本中心", "ghost_a.py")] and held == [os.path.join(ARCHIVE, "脚本中心", "ghost_b.py")]
                 and ret[0][1].startswith("RETIRED"))
     results.append(("T8 三态裁级（零实体退役撤/实体在别处留）", 1, t8))
 
     def t11():  # v1.5 第四态：精确路径有 git 删除提交 → 撤（2026-11-11 四条死径的自证通道）
         doc = {"scripts": [
-            {"path": "[记忆共享中心]/脚本中心/t_tests/live_stub.py"},   # 中心无落点·全仓有同名副本
-            {"path": "[记忆共享中心]/脚本中心/t_tests/dead_stub.py"},   # 同上，但登记路径本身有删除提交
-            {"path": "[记忆共享中心]/脚本中心/t_tests/ghost_new.py"},   # 无删除提交（未跟踪过）→ 仍走零实体裁级
-            {"path": "[记忆共享中心]/脚本中心/t_tests/broken_probe.py"},  # 删除证据仪器没跑成 → 保留
+            {"path": os.path.join(ARCHIVE, "脚本中心", "t_tests", "live_stub.py")},   # 中心无落点·全仓有同名副本
+            {"path": os.path.join(ARCHIVE, "脚本中心", "t_tests", "dead_stub.py")},   # 同上，但登记路径本身有删除提交
+            {"path": os.path.join(ARCHIVE, "脚本中心", "t_tests", "ghost_new.py")},   # 无删除提交（未跟踪过）→ 仍走零实体裁级
+            {"path": os.path.join(ARCHIVE, "脚本中心", "t_tests", "broken_probe.py")},  # 删除证据仪器没跑成 → 保留
         ]}
         def delp(p):
             if "dead_stub" in p:
@@ -471,13 +472,13 @@ def run_selftest():
                                     delete_fn=delp,
                                     repo_wide_fn=lambda b: 0 if "ghost_new" in b else 2)
         got = dict(ret)
-        if sorted(got) != ["[记忆共享中心]/脚本中心/t_tests/dead_stub.py",
-                           "[记忆共享中心]/脚本中心/t_tests/ghost_new.py"]:
+        if sorted(got) != [os.path.join(ARCHIVE, "脚本中心", "t_tests", "dead_stub.py"),
+                           os.path.join(ARCHIVE, "脚本中心", "t_tests", "ghost_new.py")]:
             raise AssertionError("第四态集合错：应撤 dead_stub(删除提交)+ghost_new(零实体)，实际 %s" % sorted(got))
-        if "git删除提交" not in got["[记忆共享中心]/脚本中心/t_tests/dead_stub.py"]:
+        if "git删除提交" not in got[os.path.join(ARCHIVE, "脚本中心", "t_tests", "dead_stub.py")]:
             raise AssertionError("撤销理由未标精确路径删除证据（两本账无从核对）")
-        if sorted(held) != ["[记忆共享中心]/脚本中心/t_tests/broken_probe.py",
-                            "[记忆共享中心]/脚本中心/t_tests/live_stub.py"]:
+        if sorted(held) != [os.path.join(ARCHIVE, "脚本中心", "t_tests", "broken_probe.py"),
+                            os.path.join(ARCHIVE, "脚本中心", "t_tests", "live_stub.py")]:
             raise AssertionError("误撤/漏留：本路径无删除史而全仓有实体者不得撤；删除仪器故障(None)必须保留（实际 held=%s）" % held)
         return 1
     results.append(("T11 第四态（精确路径 git 删除提交→撤·同名实体在别处/仪器故障不撤）", 1, t11))
@@ -603,7 +604,7 @@ def run_selftest():
             # ② 假绿方向负例：cwd 下的同名文件不得被选中（选中=拿错文件算 sha8 还能"一致"）
             assert sha8(r_here) == sha8(true_f) and sha8(r_here) != sha8(decoy_f), "命中了别处的同名文件"
             # ③ 解析不到实体的相对方言必须返回 None（⛔返回一个不存在的字符串冒充已解析）
-            assert resolve_entry_path("[记忆共享中心]/脚本中心/_zzz_no_such_entity_xyz.py") is None
+            assert resolve_entry_path(os.path.join(ARCHIVE, "脚本中心", "_zzz_no_such_entity_xyz.py")) is None
         finally:
             os.chdir(cwd0)
             for f in (true_f, decoy_f):
@@ -640,7 +641,7 @@ def _dialect_alive(p):
 
 def _center_evidence(basename, repo=None):
     """中心 git 跟踪层里 basename 的落点列表（空=无证据；None=仪器没跑成⛔当无证据用）。"""
-    repo = repo or os.path.expanduser("[记忆共享中心]")
+    repo = repo or ARCHIVE
     try:
         r = subprocess.run(["git", "-C", repo, "-c", "core.quotepath=false",
                             "ls-files", "脚本中心"], capture_output=True, text=True, timeout=20)
@@ -654,7 +655,7 @@ def _center_evidence(basename, repo=None):
 def _repo_wide_entities(basename):
     """全仓（含未跟踪）数同名活文件（排除 .bak/备份/缓存/台账文档）。"""
     n = 0
-    for dp, dns, fns in os.walk(os.path.expanduser("[记忆共享中心]")):
+    for dp, dns, fns in os.walk(ARCHIVE):
         dns[:] = [d for d in dns if d not in ('.git', '__pycache__', 'node_modules', '记忆琥珀', '发布库') and not d.startswith('.')]
         if basename in fns:
             f = os.path.join(dp, basename)
@@ -675,7 +676,7 @@ def _git_delete_evidence(path, repo=None):
 
     返回 [短哈希,...]（空=无证据）；仪器没跑成返回 None（按保留处理·⛔把"没测到"当"确认没有"）。
     """
-    repo = repo or os.path.expanduser("[记忆共享中心]")
+    repo = repo or ARCHIVE
     specs = [path]
     if path.startswith("个人AI档案/"):
         specs.append(path[len("个人AI档案/"):])

@@ -22,15 +22,15 @@ description: "Antigravity 跨项目长期记忆与五层指针骨架（≤3800 �
 
 ## 二、知识与资产调用开关（动手前必看）
 
-1. **判断 / 评估 / 设计 / 写作类任务**：先读 `[记忆共享中心]/AI学习库/INDEX.md` 匹配立场卡，再实跑知识检索：
-   `python3 "[记忆共享中心]/脚本中心/search_kb.py" "关键词"`
+1. **判断 / 评估 / 设计 / 写作类任务**：先读 `[记忆共享中心]/AI学习库/INDEX.md` 匹配立场卡，再实跑唯一检索入口：
+   `env -u PYTHONHOME -u PYTHONPATH bash "[记忆共享中心]/脚本中心/kbask" "关键词"`（Windows 可用真实 `python.exe "[记忆共享中心]\脚本中心\search_kb.py" "关键词"`；POSIX 端⛔直调 `search_kb.py` 绕过入口台账）
    ⛔ 未实跑不得引用卡号；引用锚点保持「#编号·完整标题」原行，⛔缩写/包反引号/代码块/塞表格。
 2. **记忆唤醒触发词**：命中 `检查记忆` / `唤醒记忆` / `记忆状态` / `加载记忆` 时，按 `[记忆共享中心]/技能配置/awaken-memory-system/SKILL.md` 执行。
 3. **实质任务收口**：按 `[记忆共享中心]/技能配置/system-logger/SKILL.md` 写入 `[记忆共享中心]/工作日志/系统日志/系统日志_YYYY-MM-DD.md`。
-4. **备份铁律**：修改/删除重要配置前，备份一律归档进 `[记忆共享中心]/记忆琥珀/`，⛔不把 `.bak` 文件留在 `~/.gemini/config/rules/`。
+4. **备份铁律**：修改/删除重要配置前，人工备份一律归档进 `[记忆共享中心]/记忆琥珀/`，⛔不把 `.bak` 文件留在 `~/.gemini/config/rules/`。
 
 ## 三、Antigravity 本端机制硬路牌
 
 - **Rules 预算纪律**：单件 `< 24,000` 字节，全局 `always_on` 共享 `20,000` tokens 上限；大文件走 `context-snapshot.md`（`model_decision`）按需读取。
-- **Hook 协议**：`~/.gemini/config/hooks.json` 使用 Antigravity 原生 6 事件与统一适配器 `antigravity_hook_adapter.py`（依赖 `~/.gemini/doenglingz/runtime_paths.json` 显式声明记忆中心根，⛔不回落硬编码路径）。
+- **Hook 协议**：`~/.gemini/config/hooks.json` 使用 Antigravity 原生 6 事件与统一适配器 `antigravity_hook_adapter.py` v1.5（依赖 `~/.gemini/doenglingz/runtime_paths.json` 显式声明记忆中心根，⛔不回落硬编码路径）；`PreInvocation` 并发按档位→铁律→路由→知识排序并写 `bundle_id`；`Stop` 11-hook 绿灯静默、真红落 `agy_stop_findings.jsonl`。
 - **子代理一致性**：子代理启动无父会话历史，依靠本常驻规则层保持一致性；主代理负责最终系统日志收口。

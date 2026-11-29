@@ -7,7 +7,7 @@
 #       ①b MEMORY.md → agents/mavis/memory/MEMORY.md（存在不覆盖）
 #       ② 端上 skills 形态归一（整目录软链 → 普通目录）+ 通用 Skill 逐件软链（→ 记忆中心
 #          技能配置/ = 唯一真源）+ 端专属 Skill 实体落端内（⛔不进真源·其他端不可见）
-#       ③ 插件 hooks.json 注册（3 事件 18 条·Stop 全裹 JSON 适配器·本端唯一写点）
+#       ③ 插件 hooks.json 注册（3 事件 20 条·Stop 8 条裹 JSON 适配器 + Stop 2 条 TSL 直挂·本端唯一写点）
 #       ④ 自验证（五系统文件三处 / Skill / 插件 hooks.json 三事件 / Stop 适配器包裹率）
 # 判据: MiniMax Code = Plugin Hook 端（注册面 = 插件内 hooks.json·非 settings.json）
 #       ⚠️ 本端 hooks.json 由插件 manifest（.minimax-plugin/plugin.json）的 hooks 数组声明装载
@@ -229,7 +229,7 @@ fi
 #     ⚠️ 幂等键=命令里是否已含脚本 basename：命中即跳过（⛔不迁移用户既有命令·不改写他人配置）。
 echo -e "${C}[6/6] 插件 hooks.json 注册 → $HOOKS_JSON${N}"
 if [ -n "$DRY" ]; then
-    echo -e "  ${C}[dry-run] 将写入 3 事件 18 条（UPS 6 + Stop 8 全裹适配器 + SessionStart 4）${N}"
+    echo -e "  ${C}[dry-run] 将写入 3 事件 20 条（UPS 6 + Stop 8 全裹适配器 + Stop 2 TSL 直挂 + SessionStart 4）${N}"
 else
     mkdir -p "$HOOKS_DIR" "$(dirname "$PLUGIN_JSON")"
     # 插件 manifest（宿主按 "hooks" 数组装载挂点·⛔缺此声明＝插件装了不派发）
@@ -293,6 +293,8 @@ def wrapped(sub, args="", extra_env=""):
     return ("%s%s%s %s -- %s%s" % (pre, ENV_BASE, py, q(ADAPTER), q(t), (" " + args) if args else "")).strip()
 DZ = "DOENGLINGZ_CONFIG_DIR=%s" % cfg
 TSLENV = "TSL_INJECT_STATE=%s" % os.path.join(cfg, "doenglingz_inject_state.json")
+# TSL 三根 env 指向端根（与作者机实盘 hooks.json 逐字同口径·2026-11-29）
+TSLENV3 = "DOENGLINGZ_CONFIG_DIR=%s WORKBUDDY_CONFIG_DIR=%s TSL_CONFIG_ROOT=%s" % (cfg, cfg, cfg)
 
 ENTRIES = [
     # ── UserPromptSubmit（6 条·直挂·⛔不裹适配器：实测纯文本可投递）──
@@ -311,6 +313,12 @@ ENTRIES = [
     ("Stop", None, wrapped("feedback_detect.py")),
     ("Stop", None, wrapped("rule_three_layer_guard.py", "--deliver")),
     ("Stop", None, wrapped("card_id_guard.py", "", "CARD_GUARD_HOST=minimaxcode")),
+    # ── Stop TSL 两件（2026-11-29 补齐·⛔直挂不裹适配器：脚本自产宿主 Stop JSON 契约）──
+    #   与作者机实盘形态逐字同口径（DOENGLINGZ/WORKBUDDY/TSL 三根 env 指向端根·timeout 60）。
+    #   ⛔ 不裹 minimaxcode_hook_adapter.py：适配器会把 stdout 再包一层 JSON，而 TSL 两件
+    #     自己就输出宿主要的单个 JSON 对象（tsl_tree: written/skip/degrade…）⇒ 再包即破坏契约。
+    ("Stop", None, pycmd("tsl_tree_hook.py", "", TSLENV3), 60),
+    ("Stop", None, pycmd("tsl_closeout_guard.py", "", TSLENV3), 60),
     # ── SessionStart（4 条·⛔不裹适配器：实测零 HOOK_INVALID_OUTPUT）──
     ("SessionStart", None, pycmd("memory_pointer_reachability_guard.py", "--scope system")),
     ("SessionStart", None, pycmd("crossend_guard.py")),
@@ -345,7 +353,9 @@ def already(ev, cmd):
     return False
 
 added = skipped = 0
-for ev, matcher, cmd in ENTRIES:
+for _e in ENTRIES:
+    ev, matcher, cmd = _e[0], _e[1], _e[2]
+    timeout = _e[3] if len(_e) > 3 else 30
     arr = hooks.setdefault(ev, [])
     if already(ev, cmd):
         skipped += 1
@@ -353,7 +363,7 @@ for ev, matcher, cmd in ENTRIES:
     grp = {}
     if matcher:
         grp["matcher"] = matcher
-    grp["hooks"] = [{"type": "command", "command": cmd, "timeout": 30}]
+    grp["hooks"] = [{"type": "command", "command": cmd, "timeout": timeout}]
     arr.append(grp)
     added += 1
 
@@ -441,7 +451,7 @@ for g in h:
         if 'minimaxcode_hook_adapter.py' in (x.get('command') or ''): wrap+=1
 print(f'{wrap}/{tot}')
 " "$HOOKS_JSON" 2>/dev/null)
-    echo -e "  ${G}✅${N} Stop 事件 JSON 适配器包裹率: ${STOPW}（⛔裸挂会被宿主丢弃）"
+    echo -e "  ${G}✅${N} Stop 事件 JSON 适配器包裹率: ${STOPW}（⛔共享守卫裸挂会被宿主丢弃·TSL 两件自产 JSON 契约故直挂·2026-11-29）"
 else
     [ -f "$HOOKS_JSON" ] && { echo -e "  ${R}❌${N} hooks.json 不可解析"; MISS=$((MISS+1)); }
 fi

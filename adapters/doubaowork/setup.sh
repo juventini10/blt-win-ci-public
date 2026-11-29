@@ -325,10 +325,141 @@ else
   fi
 fi
 
+# ── [5b/8] 知识联邦固定入口部署（kbask + kb_call_audit·2026-11-28 新增）──
+# 背景：customPrompt 第12条只认固定入口 kbask；端用户机缺此件时照条文跑必报「文件不存在」。
+# 两脚本均支持 BULUOTU_MC 覆盖根目录，端装机由本段传入 MC。
+echo -e "${YELLOW}[5b/8] 知识联邦入口部署（kbask + kb_call_audit → MC/脚本中心/）...${NC}"
+KB_SRC="${AD}/scripts/kbask"
+AUD_SRC="${AD}/scripts/kb_call_audit.py"
+KB_DST="${MC}/脚本中心/kbask"
+AUD_DST="${MC}/脚本中心/kb_call_audit.py"
+if [ ! -f "$KB_SRC" ] || [ ! -f "$AUD_SRC" ]; then
+  echo -e "${RED}  [X] 包内知识联邦入口缺失: ${KB_SRC} / ${AUD_SRC}${NC}"; FAIL=$((FAIL+1))
+else
+  if [ "$DRY" = "1" ]; then
+    say "  [dry] kbask → ${KB_DST}"
+    say "  [dry] kb_call_audit → ${AUD_DST}"
+  else
+    run mkdir -p "${MC}/脚本中心"
+    run cp "$KB_SRC" "$KB_DST"
+    run chmod +x "$KB_DST"
+    run cp "$AUD_SRC" "$AUD_DST"
+    echo -e "  ${GREEN}[OK] kbask 与 kb_call_audit 已部署（调用前置 BULUOTU_MC=${MC}）${NC}"
+  fi
+fi
+
+# ── [5c/8] 知识联邦检索源骨架（端形态·2026-11-29 新增）──
+# 背景：引擎-min 落 <MC>/知识联邦引擎 后，检索源按「<MC>/知识库/{知识池,读书笔记,概念卡,AI学习库,蓝图索引卡}」
+#   探测；不建骨架 ⇒ search_kb 恒「两种布局均缺失·检索源不可达」⇒ 端用户检索 0 候选，
+#   被误读成「装了没反应」。建空骨架 + 放置说明，把「没库」与「坏了」分开。
+echo -e "${YELLOW}[5c/8] 知识联邦检索源骨架（${MC}/知识库/）...${NC}"
+KBROOT="${MC}/知识库"
+if [ "$DRY" = "1" ]; then
+  say "  [dry] mkdir -p ${KBROOT}/{知识池,读书笔记,概念卡,AI学习库,蓝图索引卡} + ${MC}/成长箱/learnings"
+  say "  [dry] 写 ${KBROOT}/README-往这里放卡.md"
+else
+  for d in 知识池 读书笔记 概念卡 AI学习库 蓝图索引卡; do run mkdir -p "${KBROOT}/${d}"; done
+  run mkdir -p "${MC}/成长箱/learnings"
+  if [ ! -f "${KBROOT}/README-往这里放卡.md" ]; then
+    # 2026-11-29 双真源消除：原为 heredoc 内嵌全文，与包内 references/知识联邦种子卡/README-往这里放卡.md
+    #   同文两份 ⇒ 改一处漏一处 ⇒ 端用户拿到的说明与包内资产漂移。改为从包内资产复制（单一真源）。
+    if [ -f "${PKG}/references/知识联邦种子卡/README-往这里放卡.md" ]; then
+      run cp "${PKG}/references/知识联邦种子卡/README-往这里放卡.md" "${KBROOT}/README-往这里放卡.md"
+      say "  [OK] 已写 ${KBROOT}/README-往这里放卡.md"
+    else
+      echo -e "${YELLOW}  [WARN] 包内缺 references/知识联邦种子卡/README-往这里放卡.md（放卡说明缺失）${NC}"
+    fi
+  fi
+  SEED_DIR="${PKG}/references/知识联邦种子卡"
+  SEED_CARD="立场卡#S000-装完即可检索的示例卡.md"
+  if [ -d "$SEED_DIR" ]; then
+    if [ ! -f "${KBROOT}/AI学习库/${SEED_CARD}" ]; then
+      run cp "${SEED_DIR}/${SEED_CARD}" "${KBROOT}/AI学习库/"
+      say "  [OK] 种子示例卡已放入 AI学习库/（唯一示例·可随时删除）"
+    else
+      say "  [skip] 种子示例卡已存在"
+    fi
+  else
+    say "  [WARN] 包内缺 references/知识联邦种子卡（首次自检将无样本可命中）"
+  fi
+  echo -e "  ${GREEN}[OK] 检索源骨架已就位（空库时 kbask 返回 0 候选并显形「检索源为空」）${NC}"
+fi
+
+# ── [5d/8] 知识联邦装机自愈与验收（2026-11-29·用户面零命令）──
+# 立场：老用户不该被要求敲命令排障。安装程序自己发现残件、自己补、自己再验、自己报一句话结论。
+# 顺序：探活 →（失败则）全量重落必备件 → 再探活 → 种子卡召回 → 用户面一句话报态。
+echo -e "${YELLOW}[5d/8] 知识联邦装机自愈与验收（引擎 + 检索源 + 示例卡）...${NC}"
+
+kb_probe() {
+  # 返回 kbask --probe 的 rc（0/3/4）
+  BULUOTU_MC="${MC}" bash "${MC}/脚本中心/kbask" --probe >/tmp/kb_probe.$$ 2>&1
+  return ${?}
+}
+
+kb_repair() {
+  # 幂等重落：包内引擎全量覆盖 + kbask 覆盖（只刷新包内件，⛔不删用户 cache/vectors/卡）
+  local esrc="${PKG}/references/知识联邦引擎-min"
+  local edst="${MC}/脚本中心/知识联邦引擎"
+  [ -d "$esrc" ] || return 1
+  run mkdir -p "${MC}/脚本中心" "$edst"
+  run mkdir -p "$edst/scripts"
+  run cp -R "${esrc}/scripts/." "$edst/scripts/"
+  for f in route_table.json requirements.txt ENGINE-README.md; do
+    [ -f "$esrc/$f" ] && run cp "$esrc/$f" "$edst/$f"
+  done
+  if [ -f "${AD}/scripts/kbask" ]; then
+    run cp "${AD}/scripts/kbask" "${MC}/脚本中心/kbask"
+    run chmod +x "${MC}/脚本中心/kbask"
+  fi
+  return 0
+}
+
+if [ "$DRY" = "1" ]; then
+  say "  [dry] probe →（失败则）kb_repair 重落必备件 → 复探 → 种子卡召回 → 一句话报态"
+else
+  if [ ! -f "${MC}/脚本中心/kbask" ]; then
+    echo -e "${YELLOW}  [skip] ${MC}/脚本中心/kbask 不存在（[5b/8] 未落，本级无法自检）${NC}"
+  else
+    KB_FIXED="0"
+    kb_probe; KB_RC=${?}
+    if [ "${KB_RC}" -ne 0 ]; then
+      echo -e "${YELLOW}  [fix] 探活 rc=${KB_RC}（3=引擎目录全无 / 4=引擎在位缺 search_kb.py）→ 自动重落包内必备件${NC}"
+      if kb_repair; then KB_FIXED="1"; else echo -e "${RED}  [X] 包内引擎源缺失，无法自愈${NC}"; fi
+      kb_probe; KB_RC=${?}
+    fi
+    KB_PROBE_LINE="$(head -1 /tmp/kb_probe.$$ 2>/dev/null)"
+    if [ "${KB_RC}" -eq 0 ]; then
+      HIT_OUT="$(BULUOTU_MC="${MC}" bash "${MC}/脚本中心/kbask" "装完即可检索的示例卡" 2>&1)"
+      if printf '%s' "${HIT_OUT}" | grep -qE '^\[1\]'; then
+        HIT_LINE="$(printf '%s\n' "${HIT_OUT}" | grep -E '^\[1\]' | head -1)"
+        if [ "${KB_FIXED}" = "1" ]; then
+          echo -e "${GREEN}  [OK] 知识联邦：已自愈并就绪（引擎 ✅ / 示例卡命中 ✅）${NC}"
+        else
+          echo -e "${GREEN}  [OK] 知识联邦：已就绪（引擎 ✅ / 示例卡命中 ✅）${NC}"
+        fi
+        echo "       ${HIT_LINE}"
+      else
+        echo -e "${YELLOW}  [WARN] 知识联邦：引擎已就绪，示例卡暂未命中（首次建缓存中，稍后再查即可）${NC}"
+      fi
+      # 卡目录体检（提示型·⛔不移动用户文件）
+      MISPLACED="$(find "${KBROOT}/知识池" "${KBROOT}/读书笔记" "${KBROOT}/概念卡" "${KBROOT}/蓝图索引卡" -maxdepth 1 -name "立场卡#*" 2>/dev/null | head -3)"
+      if [ -n "${MISPLACED}" ]; then
+        echo -e "${YELLOW}  [提示] 有立场卡放在了非 AI学习库 目录，可能检索不到（不自动移动）：${MISPLACED}${NC}"
+      fi
+    else
+      echo -e "${RED}  [X] 知识联邦：未就绪（复探仍 rc=${KB_RC}）${NC}"
+      echo "       探针原文：${KB_PROBE_LINE}"
+      echo "       exit 3=引擎目录全无 / exit 4=引擎在位但缺 search_kb.py（包内源缺失或磁盘权限）"
+      FAIL=$((FAIL+1))
+    fi
+    rm -f /tmp/kb_probe.$$
+  fi
+fi
+
 # ── [6/8] launchd 机械巡逻部署（巡逻脚本落盘 + plist 落位 + bootstrap·对齐 traework）──
 # 设计：launchd 是跨工具中立的机械保底（2026-10-09 新增，补豆包端唯独缺失的机械巡逻层）。
 PATROL_SRC="$AD/scripts/route_doubaowork_patrol.sh"
-PATROL_DST_DIR="$MC/开发工具/Skill路由引擎/scripts"
+PATROL_DST_DIR="$MC/脚本中心/Skill路由引擎/scripts"
 PLIST_TMPL="$AD/scripts/com.buluotuo.doubaowork.patrol.plist"
 PLIST="$HOME/Library/LaunchAgents/com.buluotuo.doubaowork.patrol.plist"
 INSTALL_LD="$AD/scripts/install_launchd.sh"
@@ -382,6 +513,47 @@ elif [ -f "$INSTALL_LD" ]; then
   fi
 else
   echo -e "${YELLOW}  [!] 缺 install_launchd.sh·手动: launchctl bootstrap gui/\$(id -u) $PLIST${NC}"
+fi
+# 6d. 对账层（2026-11-28 新增）：脚本落盘 + plist 落位 + bootstrap
+#     存在理由：9:00/21:00 对账层原寄生在云端 cronjob（任务绑本地、但本机 app 离线时平台降级云端
+#     执行 → 连续多轮「环境错配」空转）。下沉 launchd 后与云端在线状态无关，Mac 唤醒即跑。
+RECON_SRC="$AD/scripts/route_doubaowork_reconcile.sh"
+RECON_DST="$PATROL_DST_DIR/route_doubaowork_reconcile.sh"
+RECON_TMPL="$AD/scripts/com.buluotuo.doubaowork.reconcile.plist"
+RECON_PLIST="$HOME/Library/LaunchAgents/com.buluotuo.doubaowork.reconcile.plist"
+if [ ! -f "$RECON_SRC" ]; then
+  echo -e "${RED}  [X] 包内对账脚本缺失: $RECON_SRC${NC}"; FAIL=$((FAIL+1))
+elif [ "$DRY" = "1" ]; then
+  say "  [dry] 对账脚本/plist 落位（${RECON_DST} / ${RECON_PLIST}）"
+elif [ -e "$RECON_DST" ]; then
+  echo -e "  ${YELLOW}[keep] 对账脚本已存在，未覆盖${NC}"
+else
+  run mkdir -p "$PATROL_DST_DIR"
+  sed -e "s|\[记忆共享中心\]|$MC|g" -e "s|{记忆共享中心}|$MC|g" "$RECON_SRC" > "$RECON_DST"
+  run chmod +x "$RECON_DST"
+  echo -e "${GREEN}  [OK] 对账脚本已落盘${NC}"
+fi
+
+if [ ! -f "$RECON_TMPL" ]; then
+  echo -e "${RED}  [X] 包内对账 plist 模板缺失: $RECON_TMPL${NC}"; FAIL=$((FAIL+1))
+elif [ "$DRY" = "1" ]; then
+  say "  [dry] 对账 plist 落位 → $RECON_PLIST"
+elif [ -f "$RECON_PLIST" ] && ! grep -qF '[记忆共享中心]' "$RECON_PLIST"; then
+  echo -e "  ${YELLOW}[=] 对账 plist 已安装·跳过${NC}"
+elif [ -n "${DOENGLINGZ_CONFIG_DIR:-}" ]; then
+  echo -e "  ${YELLOW}[skip] 隔离装（DOENGLINGZ_CONFIG_DIR 已设）——对账 plist 面跳过${NC}"
+else
+  run mkdir -p "$(dirname "$RECON_PLIST")"
+  sed -e "s|\[记忆共享中心\]|$MC|g" -e "s|{记忆共享中心}|$MC|g" "$RECON_TMPL" > "$RECON_PLIST"
+  echo -e "${GREEN}  [OK] 对账 plist 已落位${NC}"
+fi
+
+if [ "$DRY" = "1" ] || [ -n "${DOENGLINGZ_CONFIG_DIR:-}" ]; then
+  say "  [skip] 对账层 bootstrap 跳过（dry 或隔离装）"
+elif launchctl bootstrap "gui/$(id -u)" "$RECON_PLIST" >/dev/null 2>&1 || launchctl print "gui/$(id -u)/com.buluotuo.doubaowork.reconcile" >/dev/null 2>&1; then
+  echo -e "${GREEN}  [OK] launchd 对账层已注册${NC}"
+else
+  echo -e "${YELLOW}  [!] 对账层需手动注册: launchctl bootstrap gui/\$(id -u) $RECON_PLIST${NC}"
 fi
 echo -e "${GREEN}[6/8] launchd 机械巡逻部署完成（调度注册可能需手动 1 步）${NC}"
 

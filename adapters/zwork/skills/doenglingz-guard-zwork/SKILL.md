@@ -14,7 +14,7 @@ author: 布洛陀体系（Zwork 端适配）
 source: zwork-adapted
 upstream: 守护判据真源=数字分身设计哲学 06-跨端适配规范（§2.7 三查）+06 §2.2.0 端清单 JSON
 modifiable: true
-version: "1.0.0"
+version: "1.0.1"
 license: Proprietary
 ---
 
@@ -58,7 +58,7 @@ grep -c "buluotuo:execution-guidelines-v1" [记忆共享中心]/AutoClaw/AGENTS.
 |---|---|---|
 | 1 恒驻核在位 | AGENTS.md 标记区段（查①） | 机械 |
 | 2 Memory 指针卡 | Run 注入·可答「童灵是什么+规格书在哪」 | 行为抽检 |
-| 3 W1 契约兑现 | slice-nav-zwork 仪式三件 | 行为抽检 |
+| 3 W1 契约兑现 | slice-nav-zwork 三行 D3 块 | 行为抽检 |
 | 4 切片新鲜 | manifest src_hash（查②） | 机械 |
 | 5 端实体+纪律 | SOUL/AGENTS 锚点（查③） | 机械 |
 | 6 W2 同步 | `数字分身/scripts/last_run_doenglingz_slice_watch.ts` 心跳 | 机械 |

@@ -1,6 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""platform_adaptation_check.py v0.9.7 — 布洛陀脚本体系·平台接入率漂移校验（检测+自愈混合架构）
+"""platform_adaptation_check.py v0.10.1 — 布洛陀脚本体系·平台接入率漂移校验（检测+自愈混合架构）
+v0.10.1（2026-11-29·Qoder CN）：Stop 收敛为 `stop_hook_aggregator.py` 后，接入率检查补读
+  `~/.qoder-cn/stop_hooks_registry.json` 花名册，按真实 provider 承载计分子，避免聚合拓扑假红。
+v0.10.0（2026-11-29·Qoder CN）：UserPromptSubmit 收敛为 `ups_aggregator.py --profile qodercn`；
+  接入率检查从 `QODERCN_PROVIDERS` 注册块派生共享 Hook 承载，避免把单一聚合拓扑误判成掉挂。
+v0.9.9（2026-11-28·Qoder Desktop）：UserPromptSubmit 六路直挂已收拢为 `ups_aggregator.py --profile qoderdesktop`；
+  接入率检查从聚合器 `QODERDESKTOP_PROVIDERS` 注册块派生五类共享 Hook 承载，避免把聚合拓扑误判成掉挂。
+v0.9.8（2026-11-28·Qoder Desktop）：adapter/installer ID `qoderdesktop` 与本检查器历史 ID `qoder-desktop`
+  在 CLI 入口归一，两者同读 `~/.qoder`；修复 `verify.sh --platform qoderdesktop` 直接透传导致的 argparse 拒绝。
+  既有 adapter 目录、capability.platform、配置根和运行台账不变，⛔不做全局重命名。
 v0.9.7（2026-11-17·Qoder Desktop·铁律注入静默失效根治轮）：四件同轮——
   ①HOOKS 补第 13 项 rule_fragment_inject.py：此前矩阵 §二·七 第 209 行有独立登记行、7 端已落地，
     却不在计数集内 ⇒ 任何端漏挂它本器结构性看不见（「12/12 无漂移」与「一个都没挂」读数相同）。
@@ -58,6 +67,7 @@ v0.6（2026-08-21）：新增 --fix 模式（C''方案·事件驱动drift修复�
   --src workbuddy      读 ~/.workbuddy/settings.json（共享 Hook 清单·分母随 HOOKS 派生·SSOT §二·七 真相源）
   --src hermes         读 ~/.hermes/config.yaml plugins.enabled（跨工具中立·Hermes 以插件形态接入）
   --src qoder-desktop  读 ~/.qoder/settings.json hooks（Qoder Desktop·SessionStart/UserPromptSubmit/Stop）
+  --src qoderdesktop   同 qoder-desktop 的安装包/适配器 ID 别名（入口归一，不改配置根）
   --src qoder-cn       读 ~/.qoder-cn/settings.json hooks（Qoder CN·crossend 适用）
   --src dsh            读 DSH 插件 src/index.js 实盘（STOP_GUARDS 数组 Stop 类 + pre-step 3 通道·
                        2026-08-22 v0.7 幽灵挂载根治：文档声称挂载↔插件实盘机械对账·DSH 走插件不走 settings.json）
@@ -220,8 +230,8 @@ HOOKS = [
     ("session_title_namer 族", "SessionStart/UserPromptSubmit/pre-step", True,
      "2026-10-09 自实验区转正（门槛①7端落地+你令）·各端适配器名:session_title_namer(WB)/dsh_title_namer(DSH)/traecode_title_namer(TraeCN)/qodercn_title_namer(QCN)/qoderdesktop_title_namer(QD)/zcode_title_namer(ZCode)/wbai_title_namer(WBAI)/buluotuo-session-title-hook(Hermes插件)·已落地端的分子计法由各端 check 函数按其适配器名特判（未特判端分子暂少计1·回写期口径）"),
     ("rule_fragment_inject.py", "UserPromptSubmit", True,
-     "2026-11-17 转正（铁律段预注入硬墙·Solution A 2026-09-01 建）·WB 端经 ups_aggregator provider "
-     "`rule_fragment` 承载（台账留痕 ran/ok 实证·非顶层直挂）·MiniMax 端 Plugin 直挂·"
+     "2026-11-17 转正（铁律段预注入硬墙·Solution A 2026-09-01 建）·WB/Qoder Desktop 端经 ups_aggregator "
+     "provider `rule_fragment` 承载（台账留痕 ran/ok 实证·非顶层直挂）·MiniMax 端 Plugin 直挂·"
      "各端 🔴待支持（无 UserPromptSubmit 事件面）计入分母不排除"),
 ]
 
@@ -234,10 +244,10 @@ SRC_EXCLUDED = {
 
 
 def log_line(msg):
-    # 2026-10-27（G路径体检·Win 真机 T15/T16/V15 根因）：源机/CI 上 [记忆共享中心] 占位符未展开，
+    # 2026-10-27（G路径体检·Win 真机 T15/T16/V15 根因）：源机/CI 上 ~/个人AI档案 占位符未展开，
     #   原地落盘会在包内造出 [记忆共享中心]/脚本中心/logs/*.log ⇒ 卫生门禁自指污染（verify 报红）。
     #   判据=占位符未展开即不写日志；用户机经安装器替换成真实 MC 路径后才落盘。
-    if "[记忆共享中心]" in LOG:
+    if "~/个人AI档案" in LOG:
         return
     try:
         os.makedirs(os.path.dirname(LOG), exist_ok=True)
@@ -316,6 +326,34 @@ def actual_mounted(settings):
     dead_only = match_hooks(dead) - counted
     unverified_only = match_hooks(unverified) - match_hooks(strict)
     return counted, dead_only, unverified_only
+
+
+def qoder_ups_carried(command, profile="qoderdesktop"):
+    """从 Qoder 系 UPS 聚合器注册块派生共享 Hook 承载集合（只读，不 import 执行）。"""
+    m = re.search(r"([^\s'\";|&]*ups_aggregator\.py)", command or "")
+    if not m:
+        return set()
+    path = os.path.expanduser(m.group(1))
+    if not os.path.isfile(path):
+        return set()
+    block_name = "QODERCN_PROVIDERS" if profile == "qodercn" else "QODERDESKTOP_PROVIDERS"
+    try:
+        text = open(path, encoding="utf-8", errors="replace").read()
+        block = re.search(r"%s\s*=\s*\[(.*?)\n\]" % block_name, text, re.S)
+        if not block:
+            return set()
+        providers = set(re.findall(r"\(\s*[\"']([^\"']+)[\"']\s*,", block.group(1)))
+    except Exception:
+        return set()
+    mapping = {
+        "rule_fragment": "rule_fragment_inject.py",
+        "kb_inject": "kb_inject_prompt.py",
+        "route_inject": "route_inject_prompt.py",
+        "route_miss": "route_miss_feeder.py",
+        "qoderdesktop_title_namer": "session_title_namer 族",
+        "qodercn_title_namer": "session_title_namer 族",
+    }
+    return {hook for provider, hook in mapping.items() if provider in providers}
 
 
 def documented_rate(col=3):
@@ -1503,7 +1541,7 @@ def _ssot_release(lf):
 def fix_ssot_rate(args_src, yes, denominator, col):
     """--fix 自动同步 SSOT 接入率行的对外入口（加锁包装·2026-11-05）。
     read-modify-write 全程持排它锁；取锁超时→fail-open 跳过（守 Hook 三纪律·不阻断对话收尾）。"""
-    if "[记忆共享中心]" in SSOT:  # 2026-11-05 C1(N8)：占位符未展开态(装机前)不写·对齐 log_line 卫生门禁意图（不静默产生包内脏文件）
+    if "~/个人AI档案" in SSOT:  # 2026-11-05 C1(N8)：占位符未展开态(装机前)不写·对齐 log_line 卫生门禁意图（不静默产生包内脏文件）
         return False
     _lf = _ssot_acquire()
     if _lf is None:
@@ -1894,10 +1932,13 @@ def _retired_selftest():
     return ok == total
 
 
+SRC_ALIASES = {"qoderdesktop": "qoder-desktop"}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", default="workbuddy",
-                    choices=["workbuddy", "hermes", "qoder-desktop", "qoder-cn", "dsh", "zcode", "autoclaw", "lobsterai", "traework", "doubaowork", "workbuddyai", "traecn", "minimaxcode", "zwork", "antigravity"],
+                    choices=["workbuddy", "hermes", "qoder-desktop", "qoderdesktop", "qoder-cn", "dsh", "zcode", "autoclaw", "lobsterai", "traework", "doubaowork", "workbuddyai", "traecn", "minimaxcode", "zwork", "antigravity"],
                     help="平台源：workbuddy=读 ~/.workbuddy/settings.json；hermes=读 config.yaml plugins.enabled；qoder-desktop=读 ~/.qoder/settings.json；qoder-cn=读 ~/.qoder-cn/settings.json；dsh=读插件 index.js 实盘（STOP_GUARDS+pre-step）；zcode=读 ~/.zcode/cli/config.json hooks.events 实盘；autoclaw=读 openclaw.json+patrol 实盘（2026-08-22 第7端）；lobsterai=读 openclaw.json plugins.allow+patrol+state/hooks 实盘（2026-08-22 第8端）；traework=读 route_traework_patrol.sh 实盘（2026-08-22 第9端·Trae Work 无 hooks 平台边界·守卫全挂 patrol 拉模式）；doubaowork=读 route_doubaowork_patrol.sh 实盘+心跳（2026-08-25 第10端·豆包办公无 hooks+无 session_memory·仅2文件级守卫可机械执行·执行证据校验路径不读配置文件）；workbuddyai=读 ~/.workbuddy-ai/settings.json（2026-09-11 第18端·WorkBuddy AI 国际版·与国内版同 schema 同代码双发行版）；traecn=读 ~/.trae-cn/hooks.json 实盘（2026-10-09 第20端·Trae CN 合并版·6事件命令式 Hook·分母11·crossend N/A·Stop 正文类经 traecn_transcript_adapter --run 承载）；zwork=读童灵包安装回执+端实体机械核验（2026-10-25 第19端·平台托管型软约束端·无 hook 注册面=0/12 平台边界·承载 8 件逐项机械判）")
     ap.add_argument("--fix", action="store_true",
                     help="自动修复模式：实测接入率与SSOT文档不一致时自动同步文档（低风险）；settings.json 缺 Hook 仅报告建议（高风险）")
@@ -1908,6 +1949,7 @@ def main():
     ap.add_argument("--retired-selftest", action="store_true",
                     help="check_retired 出厂夹具+变异自证（R1-R5·含『缺账必红』承重）")
     args = ap.parse_args()
+    args.src = SRC_ALIASES.get(args.src, args.src)
 
     if args.absorb_selftest:
         return _absorb_selftest()
@@ -2018,6 +2060,10 @@ def main():
     # 与 wbai 同族——适配器别名不含 "session_title_namer" 字面串，按 HOOKS 注记特判补认。
     if args.src == "qoder-desktop":
         _s3, _u3, _d3 = classify_entries(settings)
+        _ups_cmd = next((c for _, c in (_s3 + _u3)
+                         if "ups_aggregator.py" in c and "--profile qoderdesktop" in c), "")
+        if _ups_cmd:
+            mounted |= qoder_ups_carried(_ups_cmd)
         if any("qoderdesktop_title_namer" in c for _, c in _s3) or \
            any("qoderdesktop_title_namer" in c for _, c in _u3):
             mounted.add("session_title_namer 族")
@@ -2036,6 +2082,39 @@ def main():
     # （AutoClaw/LobsterAI/Trae Work 的 title_namer ❌ 为矩阵行明记「未接·计入分母」=真缺非假缺·不特判）
     if args.src == "qoder-cn":
         _s5, _u5, _d5 = classify_entries(settings)
+        _ups_cmd = next((c for _, c in (_s5 + _u5)
+                         if "ups_aggregator.py" in c and "--profile qodercn" in c), "")
+        if _ups_cmd:
+            mounted |= qoder_ups_carried(_ups_cmd, profile="qodercn")
+        # Stop 已收敛为单一聚合器：真实 provider 在端配置根的花名册里，
+        # ⛔不能再按 settings 顶层子串判 7 件 Stop 未接入（与 WB 同型假红）。
+        _stop_cmd = next((c for _, c in (_s5 + _u5 + _d5)
+                          if "stop_hook_aggregator.py" in c), "")
+        if _stop_cmd:
+            _agg_path = _stop_cmd.split("python3 ")[-1].split()[0]
+            _reg_candidates = [
+                os.path.join(os.path.dirname(os.path.abspath(_agg_path)),
+                             "stop_hooks_registry.json"),
+                os.path.expanduser("~/.qoder-cn/stop_hooks_registry.json"),
+            ]
+            _reg = next((p for p in _reg_candidates if os.path.isfile(p)), "")
+            if _reg:
+                try:
+                    _items = json.load(open(_reg, encoding="utf-8"))
+                    _items = _items if isinstance(_items, list) else \
+                        _items.get("hooks", _items.get("items", []))
+                    _names = {i.get("name", "") if isinstance(i, dict) else str(i)
+                              for i in _items}
+                    mounted |= {n for n, _, _, _ in HOOKS
+                                if any(n.replace(".py", "") in s for s in _names)}
+                except Exception as _e:
+                    _w = (f"[WARN] qoder-cn Stop 聚合承载证据源不可读（{_reg}: {_e}）"
+                          f"——不 credit 承载件（⛔不假绿）")
+                    print(_w); log_line(_w)
+            else:
+                _w = ("[WARN] qoder-cn Stop 聚合器已挂但花名册不可读"
+                      "——不 credit 承载件（⛔不假绿）")
+                print(_w); log_line(_w)
         if any("qodercn_title_namer" in c for _, c in _s5) or \
            any("qodercn_title_namer" in c for _, c in _u5):
             mounted.add("session_title_namer 族")

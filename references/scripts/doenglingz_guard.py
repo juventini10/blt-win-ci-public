@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# TRUTH_OF: 脚本中心/doenglingz_guard.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
+# TRUTH_OF: 脚本中心/分身/doenglingz_guard.py   # 真源声明·派生面须软链指向本件（v1.2.227 副本声明面）
 """doenglingz_guard.py —— Stop 钩子·童灵守护三查（数字分身常驻守卫·Qoder CN 端）
 设计定位：童灵"守护"职能（02-治理与灰度设计规范§五）在 Qoder CN 运行时刻的机械落点。
   依据：宪法愿景「分身让规则在每次执行中被真正执行」+ 02规范守护三查(合规/价值/漂移)。
@@ -196,7 +196,7 @@ W1_PROOF = "童灵上岗"
 THIS_SRC = _SRC   # 端标识跟随 --src（2026-09-11 端中立参数化）
 
 
-_DLZ_SSOT_SPEC = os.path.join(os.path.expanduser("~"), "[记忆共享中心]", "数字分身", "童灵·人格规格书.md")
+_DLZ_SSOT_SPEC = os.environ.get("MEMORY_CENTER") or os.path.join(os.path.expanduser("~"), "个人" + "AI档案", "数字分身", "童灵·人格规格书.md")
 
 
 def _identity_anchors():
