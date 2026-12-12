@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-# drift_check_remind.py v1.4 — 童灵漂移告警器（四判据：体检到期 + 飞轮断链 + 童灵验收抽查断链 + 谓词契约族漂移 + 弹窗触达）
+# drift_check_remind.py v1.5 — 童灵漂移告警器（四判据：体检到期 + 飞轮断链 + 童灵验收抽查断链 + 谓词契约族漂移 + 弹窗触达）
+# v1.5: 2026-12-02 (Qoder Desktop·验收抽查断链根治批)——判定③补认 V- 行记录人=你
+#   （review_ingest.py 回写行·旧逻辑只认 M- 确认人列）；告警消息改指回写命令（生成端已有，
+#   缺的是回写端：你复核完一条命令落账，告警自清）。
 # v1.4: 2026-10-09 (Qoder CN·你「按三明智建议继续下一步」批·S1087分诊落地)——新增判定④「谓词契约族漂移」：
 #   跨作者字符串契约（文档填法值↔消费者脚本==判等）文档侧锚丢失而消费侧仍判等→告警。
 #   分诊判据（S1087）：只巡 跨作者×非自写自读 的族——107候选点筛出3族(1强2弱)，其余豁免（自写自读/运行时输入判词）。
@@ -46,27 +49,9 @@ import sys
 from datetime import date, datetime
 from pathlib import Path
 
-
-def _script_center() -> Path:
-    for parent in Path(__file__).resolve().parents:
-        if parent.name == "脚本中心":
-            return parent
-    for parent in Path(__file__).resolve().parents:
-        candidate = parent / "脚本中心"
-        if candidate.is_dir():
-            return candidate
-    raise RuntimeError("无法定位脚本中心，请先运行安装器生成 runtime_paths 声明")
-
-
-_SCRIPT_CENTER = _script_center()
-if str(_SCRIPT_CENTER) not in sys.path:
-    sys.path.insert(0, str(_SCRIPT_CENTER))
-from runtime_paths import rp
-
-
 def _base_dir() -> Path:
     env = os.environ.get("DIGITALTWIN_HOME")  # 自定义数字分身中心（安装包用户可配置）
-    return Path(env).expanduser() if env else Path(rp("twin"))
+    return Path(env).expanduser() if env else Path('[记忆共享中心]') / "数字分身"
 
 
 BASE = _base_dir()
@@ -79,7 +64,7 @@ OVERTURNED_LOG = STEPS / "step3-overturned.md"
 INTERVAL_DAYS = 30        # 判定①：体检到期阈值（天）
 REVIEW_GAP_DAYS = 14      # 判定②：飞轮断链阈值（天·02§三原文）
 ACCEPTANCE_GAP_DAYS = 14  # 判定③：童灵验收抽查断链阈值（天·对齐判定②）
-MERGE_LEDGER = Path(rp("archive_root")) / "知识库" / "AI学习库" / "合并台账.md"  # 判定③数据真源（去重/融合机制#8）
+MERGE_LEDGER = Path.home() / "[记忆共享中心]" / "知识库" / "AI学习库" / "合并台账.md"  # 判定③数据真源（去重/融合机制#8）
 
 sys.path.insert(0, str(SCRIPTS))
 
@@ -146,7 +131,13 @@ def last_acceptance_review_date() -> tuple[date | None, str]:
         # v1.2（2026-10-26 H-1 根治）：确认人口径要求裸名「你」，但历史实填存在
         # `你（本窗✓第二组·2026-10-17）` 这类括注形态；精确等值会让判定③静默不激活
         # （=抽查提醒长期不响的实测根因），故改前缀匹配；裸名口径由 build_spotpack 侧显形提示收敛。
-        if len(cells) >= 7 and cells[6].startswith("你"):
+        # v1.5（2026-12-02·验收抽查断链根治批）：补认 V- 行的你确认——
+        # V- 段（8字段）记录人在拆分后索引 8（0='' 1=判定ID 2=日期 … 7=依据 8=记录人），
+        # review_ingest.py 回写追加的「抽查确认」V- 行记录人=你，旧逻辑只认 M- 行索引 6
+        # ⇒ 回写后判定③仍看不见告警永不清（断链的最后一环）。
+        is_v = len(cells) > 1 and cells[1].startswith("V-")
+        who = cells[8] if (is_v and len(cells) >= 9) else (cells[6] if len(cells) >= 7 else "")
+        if who.startswith("你"):
             try:
                 dates.append(datetime.strptime(cells[2], "%Y-%m-%d").date())
             except ValueError:
@@ -157,14 +148,14 @@ def last_acceptance_review_date() -> tuple[date | None, str]:
 
 
 # ── 判定④：谓词契约族漂移（v1.4·S1087分诊落地）──
-_KF = Path(rp("archive_root")) / "开发工具" / "知识联邦引擎" / "scripts"
+_KF = Path('[记忆共享中心]') / "开发工具" / "知识联邦引擎" / "scripts"
 PATROL_CONTRACTS = [
     {"name": "合并台账·确认人（强·跨作者）",
-     "doc": Path(rp("archive_root")) / "知识库" / "AI学习库" / "合并台账.md",
+     "doc": Path.home() / "[记忆共享中心]" / "知识库" / "AI学习库" / "合并台账.md",
      "doc_needle": "裸名 `童灵` 或 `你`",
      # 2026-10-26 H-1 根治：原指向 脚本中心/build_spotpack.py（磁盘不存在→整族静默）；
      # 真身=脚本中心/安装发布/build_spotpack.py（数字分身/scripts/ 下为软链·md5 同源）
-     "reader": Path(rp("archive_root")) / "脚本中心" / "安装发布" / "build_spotpack.py",
+     "reader": Path('[记忆共享中心]') / "脚本中心" / "安装发布" / "build_spotpack.py",
      "reader_needle": '!= "童灵"'},
     # 2026-10-26 H-1 根治批：本族 doc/reader 两指向件（开发工具/知识联邦引擎/scripts/kb_inject_prompt.py）
     # 经 find + grep 全树（脚本中心/记忆蓝图/数字分身/技能配置/开发工具）确认均不存在，
@@ -177,9 +168,9 @@ PATROL_CONTRACTS = [
     # [已注销] "reader_needle": '"这条没用"'},
 
     {"name": "快照·日期列名（弱·异端写入观察）",
-     "doc": Path(rp("archive_root")) / "情境层" / "动态状态快照.md",
+     "doc": Path('[记忆共享中心]') / "情境层" / "动态状态快照.md",
      "doc_needle": "| 日期 |",
-     "reader": Path(rp("archive_root")) / "技能配置" / "awaken-memory-system" / "scripts" / "awaken_health_dashboard.py",
+     "reader": Path('[记忆共享中心]') / "技能配置" / "awaken-memory-system" / "scripts" / "awaken_health_dashboard.py",
      "reader_needle": 'cells[0] == "日期"'},
 ]
 
@@ -293,7 +284,9 @@ def main() -> int:
             lines.append(
                 f"🔴 童灵验收抽查断链（{today.isoformat()}）: 距你最近一次抽查童灵验收判定 {acc_d.isoformat()} 已 {acc_gap} 天"
                 f"（阈值 {ACCEPTANCE_GAP_DAYS}）。童灵连续做验收判定但你长期未抽查→可能积累误判→"
-                "动作=从合并台账抽取近期童灵判定记录交你抽查（对齐去重/融合机制§八严重问题标准）。"
+                "动作=复核 steps/ 下最新抽检包（含合并操作抽查段）→ 一条命令回写 "
+                "`python3 数字分身/scripts/review_ingest.py --pack <包> --merge-all-ok --cards-all-ok`"
+                "（判错用 --merge-wrong/--card-wrong 带理由）→ 本告警自清。"
             )
     # acc_d is None时静默跳过（合并台账不存在或无你确认记录=判定③未激活·不告警·不误报）
 

@@ -55,6 +55,8 @@ runtime_path_keys:
   - {key: blueprint,      required: false, desc: "记忆蓝图（设计哲学）·作者侧重·用户侧可缺"}
   - {key: skills,         required: true,  desc: "技能配置真源（软链源）"}
   - {key: kb_engine,      required: false, desc: "知识联邦引擎脚本面"}
+  - {key: kb_root,       required: false, desc: "知识库根（vault 探测/默认 MC/知识库·2026-12-06 声明补登）"}
+  - {key: diary_root,    required: false, desc: "日记根（vault 探测/默认 MC/日记·2026-12-06 声明补登）"}
   - {key: knowledge,      required: false, desc: "知识库（卡池）"}
   - {key: k2_slices,      required: false, desc: "K2 切片蒸馏目录"}
   - {key: twin_slices,    required: false, desc: "分身人格切片（插件读它注人格）"}
@@ -219,3 +221,8 @@ post_install_message: |
   个人表格控偏好由端上 SOUL.md 本地覆盖（通用版不写死参数）。
   验证：新开会话问「你必须遵守哪几条执行准则」→ 答出 9 条即生效。
   ═══════════════════════════════════════════════════════════════
+
+# ─── 宿主缺位语义（N18·2026-12-01）────────────────────────────────
+# Hermes 客户端未安装（<CFG>/hermes-agent 不存在）⇒ verify_hermes_runtime 返回 rc=3「宿主未安装·未覆盖」（不判红不判绿·报基数）；
+# 宿主已装而加载/派发不过 ⇒ 仍 rc=1 红（⛔ 第二档不是免死金牌）。
+host_absent_semantics: "uncovered"

@@ -33,7 +33,146 @@
 > 曾出现的 `version.md = 2.0.0-dev` 属自造状态后缀：一个号同时存在两种宣称串，
 > 实测一处后缀制造 5 处门禁红＋归档名污染（`V2.0.0-dev.zip`），已于 2026-10-01 废除并上门禁。
 
-<!-- LAST-PUBLISHED: 2.2.34 (GitHub release v2.2.34 · 2026-11-30 · 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
+<!-- LAST-PUBLISHED: 2.2.35 (GitHub release v2.2.35 · 2026-12-02 · 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
+
+## [2.2.38] — 2026-12-12
+
+### 修复（WB 端机反馈 14 项收口·guards/runtime/docs_patch 三阶段·Qoder Desktop）
+
+- **#11/#12 前缀判据跨端根治（guards 阶段）**：`skill_write_gate_guard` v0.13 `_is_within`（normcase+normpath 双侧归一）——旧判据 `startswith(pre+"/")` 在 Windows 恒假 ⇒ 写入门卫自装机起从未拦截（端侧实证 rc0）；同族全库扫 13,141 文件收口 7 处（memory_pointer/rule_pointer/content-gate/guard_scan/检查⑩自身 9 处 rel 归一/source_authority×3/localrec×1·`plugin_path_rewrite` 字面路径=合法例外登记）；`platform_compat` 检查⑩增 .py 判据（前缀判据硬拼分隔符·三豁免三变异·chr 拼装防自污染·修后真包 0 命中）。
+- **#11-A2 core 管辖域**：脚本中心/记忆蓝图/记忆规则纳管（core.active 留痕）；`_mc_root()` 解析链（env→runtime_paths 声明→装机填充→作者默认→记忆库）；EXEMPT_PATHS 八条路径级豁免（各带写入方文件:行号证据）；Windows 盘符路径抽取补齐；自测 32/32。
+- **#14 悬空真源件（runtime 阶段）**：`change_reflux_guard` v1.3 双候选（记忆蓝图/04_系统文件设计 真源→脚本中心回退）+缺失显式自报（⛔静默）+RULES v1.2 `脚本中心` 前缀从根部署副本收口回真源；`变更回流映射表.md` 随包（manifest 新条目 templates-blueprint-04+安装器落位腿·缺才建）；`record_card_trigger` kb_no_map 映射缺失/损坏 → 有书名提及时 stderr 显式自报「请运行 kb_no_map.py 生成」+本轮降级（⛔静默）——该件 191KB 作者私人书目映射⛔不随包分发（隐私隔离裁定·INSTALL「可选本地生成件」节+安装器声明）。
+- **#3 注入器虚报张数（runtime 阶段）**：W1 契约⑧子句三态化——运行时实读立场卡数（作者机 1129 ≠ 硬编码 1085=漂移实证）；空库→「检索不适用·义务豁免不记端用户缺口」；unknown→义务照旧不虚报。D3 契约输出夹具 4/4（并逮到⑧插入引入的 % 格式化优先级缺陷·外层括号根治·--selfcheck 全绿）。CI 克隆面（blt-win-ci-public/workspace）残留 6 处旧张数已定性登记（随发版轮同步·本批不动·见 02 证据 §三·补1）。
+- **#5 空库/不可达分诊+低置信（runtime 阶段）**：search_kb 布局分诊三态（📭在位但 0 张·库空/⚠️两种布局均缺失·不可达——端侧文案逐字吸收）；BM25 兜底低候选（<3·阈值依据见注释）标注「低置信·勿据此决策」；`_LAST_SEM_OK` 判据单源。三组夹具真实 stdout 全过。
+- **#6 概念管道月度到期（runtime 阶段）**：蒸馏调度器寄生月拍（⛔零新注册·mac launchd 已装载+Win ps1 投递清单在册）新增「🧲 概念管道月检」——last_batch_date ≥31 天/缺失/不可读→超期显形（⛔再出现静默 skipped: no sources）；五夹具含阈值边界。
+- **#2 手册补 TSL 章节（docs_patch 阶段）**：手册新增「12b / TSL 验证树」节（L0-L7 层名与判据从 tsl_verify.py rows 机械抽取对照 12/12 全对应·四态正典 ✅做到/🔴没做/⚪查不了/🟡存疑·⚪仪器限制 vs 🔴执行缺失专段·tsl_emit 唯一生产者/Stop 只验不产）；INSTALL/README 各加 TSL 入口段；层名一致性校验+HTML 结构校验全过；备份 `*.bak-20261212-tsl`（sha256 前8=71be6a15）。
+- **#7 补丁/升级机制（docs_patch 阶段·本批最重）**：①三态判据单源 `_pkg_side_fixed`（hooks 域 deploy_hooks 与脚本中心域 _guarded_copy 同一把尺）——态②「本机已改+包侧已修」落 `.pkg-new` sidecar（占位符已填形态）+可抽检指引（路径/双 sha8/diff 合并/移除重装）·⛔静默覆盖、⛔永久阻断官方修复；②用户 overlay 补丁位 `<配置根>/doenglingz/overlay/`（挂载段 MC|hooks·**只覆盖既有官方落点**（新文件忽略）·包内件先落 overlay 后覆盖·覆盖前备份 记忆琥珀/overlay替换前备份_·移除 overlay 后重装回官方件·WB 端 AI 代写 ~/.workbuddy 需先 touch ~/.cache/skill_gate/workbuddy.active 留痕或用户手工放入）；③`report_script_center_three_state` 判据单源挂 --verify；④端差异配置化收口声明（path_overlay 路径层/hooks_disabled.json 停用清单/tsl_verify --src 锚表/runtime_paths 库根——既有机制·沙箱证明改配置即改行为）。沙箱升级测试 19 项全过（三态各一例+overlay 全腿+hooks 真两轮+停用清单）。
+- **#13 hook_protocol 签名对账（docs_patch 阶段）**：安装后自检增 AST 函数签名对账（期望集=包内同源件·缺任一函数→❌+路径/sha8/缺函数名/期望来源·修复指引）；双夹具（好件通过/缺 is_hook_alert 旧件→明确诊断）。端机反馈所述 23,922B 旧件归因=早于修复版（is_hook_alert 随 N-01 修复入包·当前包内同源件 sha8=d1c5ac14·20 函数）。
+- **#10 同名勿删说明（docs_patch 阶段）**：包内蓝图树三份 INDEX.md 各加「同名文件分属不同目录，为设计结构，勿合并/勿删」；手册记忆蓝图章补同句。
+- **#9 fcntl 降级代价声明（docs_patch 阶段）**：全库盘点（fcntl 族 10+ 件全部为单次 write 追加形态·无跨多次 write 大条目）——traecn_transcript_adapter/qoderdesktop_title_namer/qodercn_title_namer/record_card_trigger 四件补显式代价声明（降级=失去互斥·O_APPEND 单 write 原子性仍成立·⛔改分段多 write 必须换临时文件+os.replace）；200KB 大条目无 fcntl 模拟测试读回完整无穿插。
+
+## [2.2.37] — 2026-12-02
+
+### 修复
+
+- **端机反馈批 A 七项根治（盛磊 Windows·V2.2.36 反馈 N-01/N-02/N-03/N-06/N-10/Q-03·2026-12-06·Qoder Desktop·解包 sha256 逐条核实后施工）**：
+  - **N-01 钩子命令路径提取吞引号（P1）**：新增共享原语 `hook_cmd_path.py`（引号内整路径优先 + 裸 token 回退 + self-test 8 例含 Windows 带空格/转义；macOS 上解析 Windows 串先归一斜杠）。`workbuddy_inject_chain_guard` v1.0.1 与 `guard_heartbeat_check` v3.3 切共享件（后者的 2026-10-21 内联修复并入单一实现）；ROSTER 两行补 deps + manifest 三镜像登记。注入链自测加"同一好脚本 Windows 引号注册形态 ⇒ 不得 script_missing"回归钉。
+  - **N-03 `[日记仓库]` 占位符部署链不填（P2）**：`_fill` 替换体统一走 `_fill_text(paths=_read_install_paths(mc))` 单一替换链（原只换 [记忆共享中心]/[日志中心]，[日记仓库]/[知识库]/[日记子目录]/{{DIARY_ROOT}}/{{KB_ROOT}} 原样落盘）；deploy_hooks / deploy_script_center / deploy_digital_twin 三收尾加落地件残留断言（.py 走 AST 只查字符串常量、.sh/.ps1 剥注释；正负例实测：注释字面不误报、真残留必命中）。
+  - **N-06 tsl_verify 端锚硬编码 Qoder CN（P1）**：L0/L1/L2 锚按 `--src` 解析（`_SRC_CFG` 取 13 端 config_root 实读·env 优先），端上无 rules/ 恒驻面判 `⚪「本端无此锚·⛔不计没做」`；`_declare_files` 第一候选按端配置根。自测新增 S13a/b 两夹具（有锚三 GO／无锚三 ⚪）。
+  - **N-10 蒸馏调度执行体 runtime_paths 不可及（P1·跨平台）**：`write_runtime_paths` 在 `<MC>/脚本中心/` 增写声明镜像（单源仍配置根·每装重写）；`runtime_paths.py` 探测链增"文件自邻"档（env 强指定语义保留·R7 契约）；ps1 注册前预检声明（缺则拒注册并打印已查路径）、注册后首跑自检非 0 即撤销任务（⛔不留 State=Ready 空转）；mac plist 走镜像档同样可解（模板不改）。
+  - **Q-03 检索台账读侧缺端用户落点（P1）**：`_kb_trail_path` 候选补 `<MC>/知识联邦引擎`（search_kb v0.3.27 已含此条、读侧漏跟 ⇒ 端用户 trail3 恒空 ⇒ L7-3 恒判「零检索凭证」）；作者态两条候选顺序不动。
+  - **N-02 Skill 守卫真相源硬编码目录名（P2）**：`workbuddy_skill_health_guard` v1.0.1 真相源运行时解析（env → runtime_paths.json 的 skills 键 → 默认），模块级常量冻结消除（#C0313 同族）。
+  - **契约存量红清偿**：`RUNTIME_PATH_DIRS` 的 kb_root/diary_root 自 2026-10-20 起未进 capability 声明 ⇒ hermes 声明补两键、test_runtime_paths R11a 口径对齐 build 的三键事实。
+  - **安装前置门禁性能（出包实测揪出）**：`_surface_gate_preflight` 原委派 platform_compat **全量 21 项**（1728 文件/30MB 包上实测 6 分钟），把安装与 `--verify` 的时间预算击穿（e2e ② 600s 超时实证）。platform_compat 新增 `--preflight-only` 模式只跑设计意图两项（检查⑭空/近空件 + P1导入守卫），实装前置 **366s→53s**（verify 全链 47.8s）；全量 21 项仍归发布链（generate/守卫）真跑，⛔未降判据强度、⛔未改两项判据实现。
+  - **出包阻塞项顺带收口**：`guard_selftest_check.py` 三目录同名异内容（B-2 接线源已改、hooks/devtools 停在中间态、scripts 落后）⇒ e2e 安装被同名冲突闸中止。以源为真相提交并同步三镜像（`cc` 同源），冲突需人判 1→0；源侧改动为 2026-12-06 上午作者侧已完成的 B-2 接线（记忆蒸馏+脚本中心根入扫描面·注释带实证计数），出包前收口非语义改动。
+### 端机反馈批 B 五项 + 门禁性能根治（2026-12-06·Qoder Desktop）
+
+- **B1 Q-12/N-05 版本戳迁移限域**：`_migrate_package_version_text` 三层判据（行首字段锚：布洛陀系统版本/布洛陀版本/系统版本/安装包版本/包版本/当前版本；旧形态仅限无历史词行；其余不动，历史叙述与模板自身版本号零触碰）；dry-run 打印行级差异、实跑打印改动行数与备份路径。夹具断言：历史行/模板版本行原样保留 + 四类字段声明迁移正确。
+- **B2 N-09 铁律版端侧扩展区**：模板 `BULUOTUO:END` 后新增 `USER-EXTEND:BEGIN` 扩展区（官方合并引擎永不触碰）；安装发生 CONFLICT 时打印「定制迁移指引」（把段内定制迁到扩展区即永久免人肉合并）。合并引擎夹具 61/61＋19/19 全过（扩展区不改 merge 语义）。
+- **B3 N-07 成长箱 INDEX 读宽容**：`rewrite_index` 改三态（标题命中／表头兜底／MIXED 拒写），新增 `--migrate-structure`（混排表按列数拆分为「模式目录＋错误索引」，带 `.bak-pre-migrate` 备份）。自测 10/10（新增：无标题纯六列写回、混排拒写并提示迁移、迁移后再写全链）。
+- **B4 Q-13 用户钩子停用清单**：`<配置根>/doenglingz/hooks_disabled.json`（`{"disabled": [文件名/相对路径]}`），deploy 跳过停用主件、依赖照装（fail-open：坏清单不挡安装），升级不再复活用户手工摘除的钩子。干跑实测输出「⏸ 跳过 1 个钩子」。
+- **B5 N-08 通道·P12 保护两态显形**：deploy_hooks 保护件分「🔼 包侧已发新版（建议合并/删件重装）」与「↔ 包侧未变（仅保护）」两组打印，不再只列名字。
+- **门禁性能根治**：逐项 profile 定位全量 426s 的三个热点——`pairing_derived` 311s（每个 .sh 对全包文本跑正则）／`venv` 57s（全 .py 双遍 ast.walk）／`unix_import` 45.65s（全 .py ast）。三处子串预筛（必要条件先过 C 级 `in`，候选件再原判据复核，判据零放宽），全量 **426.4s→36.4s**、判定 0 缺陷；platform_compat self-test（10 负例+6 正例+3 变异）rc=0；安装前置 preflight-only **58s→10s**。
+- **验证**：platform_compat 全量 36.4s/0 缺陷；stats 自测 10/10；合并引擎 80/80；B4 干跑命中；产物随 2.2.37 候选重建。
+
+  - **验证**：hook_cmd_path 8/8｜inject_chain self-test 检出 dep_missing+script_missing 且引号变异零告警｜guard_heartbeat 4/4｜tsl_verify 36/36＋MUT:OK｜test_runtime_paths 17/17｜skill_health self-test 绿｜ps1 PS SYNTAX OK｜**e2e 隔离 HOME 实装 15/15 全绿**（workbuddy 端·43 钩子空载真跑·runtime_paths 落点·SHADOW 写入口真写·语义检索在位·安装器无占位符残留告警）。
+- **端机反馈五项根治（盛磊 Windows 端 V2.2.33 清单 G-01~G-05·2026-12-02·发布者「按符合愿景最优解推进」授权·并入 2.2.37 版本号不再进位）**：
+  - **G-01 SHADOW 写入口装完即拒写（三腿同修）**：①`install_scripts.py` `bootstrap_runtime_state` 补 `潜意识层/SHADOW.md` 空骨架（缺才建·零条目·含锚点段·⛔不补造历史数据），治「安装器不装潜意识层 ⇒ 写入口首跑 exit 3 目标不存在」；②`references/steps/step7-verification.md` 写死 SHADOW 生成契约（必含 `## 📋 日报联动⚠️记录` 段 + grep 自检行），治「step7 明文『不使用模板』且全文不规定锚点 ⇒ 生成面与写入面契约互斥」；③`shadow_append.py` v1.0.0→v1.1.0 缺锚点自愈（文末追加锚点段再插入·append-only 与 444 回锁不变·`ANCHOR-CREATED` 显形），治存量文件无锚点。**⛔未采纳端侧 `TAIL_MARKER="> 最后更新"` 方案**：三方实测命中数＝端机 1／包内模板 0／作者活文件 0，照抄回灌会把拒写搬给新装用户。
+  - **G-02 端侧补丁装一次丢一次**：抽公共写侧保护原语 `_guarded_copy`／`_deploy_closeout`（与 `deploy_hooks` P12 指纹三态同构：本机改过⇒跳过显形／包侧更新⇒备份+损失清单／无基线⇒建档），接上 `deploy_script_center` 与 `DT_SUITE devtools` 两条裸覆盖腿；基线落 `.install/deploy_fingerprints.json`，清单落 `.install/upgrade-losses-{scripts,twin}.md`，备份落 `记忆琥珀/升级前备份_<ts>/`。同批修 TSL 骨架落位「注释声明不覆盖、实现无条件 copy2」的声明行为互斥。
+  - **G-03 软链要求与安装器行为互斥**：裁定 B 为主＋A 兜底。B＝守卫编写规范 v1.2.334 新增 §十·1「作者域／装机域适用域切分」，安装器覆盖面内派生副本显式豁免 v1.2.227 软链要求（同源保证改由写侧保护原语承担）；A＝`_copy` 增软链感知（解析真实落点再写·链接形态不动），防用户已软链化时装包中途崩。
+  - **G-04/G-05 出厂判定恒 ⚠️／因果件崩**：定性为假二选一（非废弃、亦非补发可解）。sucair v4.20.2 `bp_factory` 新增 `author_domain_gate()` 三态（run／na／missing）＋本域凭证台账 `.author_domain_seen.json`：越位闸与真尺闸在装机域判 **⚪ 不适用·作者域** 独立分账（⛔混进失败也⛔混进待办），`bp_causal_ab.py` 缺真值清洁退出并指自建入口。防作者机假绿＝曾见过现缺失判 ⛔，⛔拿「文件不在」直接判不适用。新增 `author-domain-deps.json` 登记 `eval_set.json`／`gate0_rewrite_ab.py` 两件作者域依赖。
+- **防复发闸（给已有件加腿·⛔新建第二套机制）**：
+  - `e2e_install_check.py` 新增 **判据⑧／段D：Skill 明载写入口在装机产物上真写**（落地读回 + 既有条目保序 + 缺锚点自愈负例）。病根＝原七条行为层判据按「钩子／守卫／检索」分类，「Skill 文档承诺的运行入口」整类不在覆盖面内。
+  - `three_way_gate.py` 新增 **⑦运行入口可达腿**（判据源 `entry_reachability_check.py`，10 例夹具含负例·棘轮基线 `entry_reach_baseline.json`）。病根＝①腿只管「manifest 声明件 ⊆ 实有」登记面，不管「文档承诺面 ⊆ 实发集」。**⚠️ 默认🟡盘点不阻断**：人工真值抽检 precision≈1/13，未达门禁级，按「假红终点是被绕过或被关掉」降级；升闸条件＝精度 ≥0.9 后显式 `--strict-entry`，⛔不设日历日期。
+  - **分母首盘（订正版）**：Skill 文档明载脚本 144 件｜包内在位 129｜盘点器 flagged 13 件。**逐条人工核实后确证真缺陷仅 1 件**：`clock-loop/references/skill-arch-standard.md` 把成长箱闸件写成 `growthbox_schema_check.py`（真名 `growth_box_schema_check.py`），已随 clock-loop v4.23.4 订正。其余 12 件为**盘点器假红**：clock-loop「📦 发布自包含依赖清单」段级「作者侧发布工具链／缺失→降级」声明、`machine-acceptance.md`「不在该最小集内」降级声明、`triwich_sign_three_step.py` 两处系记录用户端 AI 幻构该件的**历史负例**、`skill_rehab_eval.py` 系「后续可加别名」**未来提案**。⇒ 包内 Skill 文档的适用域声明与降级机制经人工核实**本来就健全**，⛔不是债。本条初稿曾报 19／17／14 三个未经真值核实的数字，均已作废（成长箱 LRN-20261202-007 同族）。
+- **验证**：隔离 HOME 四遍装（首装／端侧补丁后重装／补丁仍在幂等重装／撤销补丁后重装）＋写入口正负例；`entry_reachability_check --self-test` 6/6；`py_compile` 全件通过。
+
+- **本体随源投影（Qoder Desktop 当日后置修复批·仅更新包内本体，未压缩、未发版）**：`panel_snapshot.py` v1.2.1（平台覆盖区补 Qoder Desktop 聚合承载识别·共享清单表头归正 13 项）；`job_probation_check.py` stats 子命令补 `--json`（面板岗位名册消费面·字段契约对齐 merge_twin_axis）；`doenglingz_drift_check_remind.py` v1.5（判定③补认 V- 行记录人=作者；对应的作者侧回写工具 `review_ingest.py` v1.0 不随包，端侧无合并台账时判定③未激活）；`growth_box_schema_check.py` v2.4.1（联动检查复用 `_get_field` 唯一解析·全角冒号不再假红，自测补 L8/L9）。
+- **投影口径**：11 条目定向 sync（panel_snapshot ×3 / job_probation ×3 / drift_remind ×4 / growth-box 技能树），反向校验源≡包 0 差异；隐私门禁 RED=0；承诺路径门禁 RED=0。
+
+### 2026-12-03 遗留根治批（Qoder Desktop·仅更新包面本体，未压缩、未发版）
+
+- **⑦运行入口腿由🟡盘点升为默认硬闸**：`three_way_gate --pkg <包根>` → ⑦腿 PASS，读数＝分母 77｜在位 73｜**死引用 0**｜腿② 硬缺口 0｜作者域⚪ 独立分账；棘轮基线 17 件 → **0 件**（逐项人工定性入 `author-qa-exclude`／`author-domain-deps`）。
+- **订正注（对上一段两条判定的推翻，原文按「历史不覆写」保留）**：
+  - 「默认🟡盘点不阻断·precision≈1/13」**作废**——该结论建立在仪器未修的前提上。假红是逐类根因修掉的（叙述行「运行」子串误捕／docstring-注释字面量／变量别名与嵌套括号写点／方法式 `X.exists()` 与 `try` 兜底／临时目录语义／形态噪声），⛔加豁免；腿② 候选 132 → 0 后升硬闸，降档口改 `--lenient-entry`。
+  - 「其余 12 件均为盘点器假红·声明机制本来就健全」**部分订正**——声明机制确实存在，但①盘点器口径错才是误报主因，②顶层清单存在**漏点名**（`symlink_guard.sh`／`skills_relink.py`／`tests/test_pack_completeness_noise.py`／`relocate_rules.py`／`kb_no_map.py` 五件），③sucair 此前**无顶层清单段**（已新建），④本盘点器自带一条**假绿豁免腿**：把 frontmatter `strip_on_release: true` 读成"整文件不随包发"，而该键真实语义＝段内清空（消费方 `generate_release.py` → `swt_negset_strip`），文件本体照旧进包 ⇒ 被豁免文件里的死引用永久不可见。已撤该豁免并补负例夹具锁住。
+- **判据同源（消两本账）**：`entry_reachability_check.py` 的「运行指令词表／降级标记」改为用 AST 从真源 `脚本中心/守卫/platform_compat.py` 抽 `_INSTR_TOKENS`／`_DEGRADE_MARKERS`（抽不到即退出，⛔自带词表回退）；作者域豁免改为消费既有 `author-qa-exclude.json`（46+ 件单源，与 mirror-sync／腿F 同源），⛔另建豁免清单；`spec_gate.py` 从其"不随包分发"名单撤除（实盘 mirror-manifest 三面已分发＝登记面与分发面互相打脸）。
+- **降级声明唯一住所归位**：撤销上一批往 5 份细则插入的「本文件适用域」段（体系原文规定「各消费处原文不改写」，另插＝第二本声明账），改在各 Skill 顶层 `## 📦 发布自包含依赖清单` 加行点名，条目同行带「作者侧件·未随本安装包分发」；盘点器改 `skill_cured_names()` 跨文件读顶层清单（段边界硬停）。夹具 26/26 含 T22 跨文件豁免／T23 未点名不豁免／T23b 段界不外溢。
+- **daily-buddy 机械睡眠闸断链修复**：Skill 文档三处要求「经 `开发工具/shadow_append.py` 解锁写入」，该路径在 2026-12-03 目录迁移后作者机不存在 ⇒ 照文档执行的 AI 只会拿到「文件不存在」，最坏处置是静默跳过机械睡眠闸（与 11 月月报「机械睡眠闸整月未落一条」同链）。改为写实际落点 `数字分身/devtools/shadow_append.py`；同修作者机压平副本（原为无锚点自愈的旧版实体，已换软链指真源，`--dry-run` 实跑通过）。包内该件引用形态经 `relocate_rules._AUTHOR_SHIPPED` 归一，改前后包面 6 处全为 `[记忆共享中心]/数字分身/devtools/shadow_append.py`、0 残留。
+- **`devtools_single_source_guard.py` 两修**：①`__main__` 原把任意正返回码无条件归 0，而 `脚本体系收口闸.gate3_single_source()` 按 `rc==0` 判绿 ⇒ **那道闸从建立起永不报警**；改两面语义（钩子面默认恒 0 防阻断用户输入／`--gate` 面忠实 0/1/3），无对象态由 `❌+RC0` 改 `⚪+RC3`，收口闸同步走 `--gate`。②新增**判据⑨「树内同名不等体」**：判据⑦ 实盘枚举把真源自身子树剪掉，致 `脚本中心/` 根（压平落点）↔ `守卫|记忆蒸馏|分身/`（开发真源）的同名不等体结构性看不见（实测 96 对，作者机 `--gate` 曾报全绿）；比对前按已知变换建模归一（剥构建链注入块＋deident 人称/占位符映射），存量 27 对入 `intra_live_baseline.json` 逐条带取证依据与复核条件，新增未入册一律判红。自测 34/34 → **42/42**。
+- **随源投影与账**：技能版本 clock-loop 4.23.7／sucair 4.20.5／daily-buddy 3.57.6／growth-box 回 4.21.0／good-good-study 回 1.2.19（后两者为撤销上一批的空转版次），`component-versions.json` 已随实盘重算；四技能 CHANGELOG 原条目加订正注未覆写原文。
+- **验证**：`smoke_test` RC=0｜`platform_compat` RC=0｜`pkg_cleanliness_check` PASS｜`three_way_gate` PASS（⑦默认硬闸）｜`e2e_install_check` 隔离 HOME 真装 **15 项通过**（含判据⑬ SHADOW 写入口真写＋缺锚点自愈负例）｜守卫 `--self-test` 42/42 且隔离 HOME 两面实测 RC=0/3。
+
+#### 悬置闸 v1.2 回灌（Qoder Desktop·作者令「回灌线现在」·仅更新包面本体，未压缩、未发版）
+
+- **随源投影两件**：`references/scripts/suspend_verdict_gate.py` v1.0→**v1.2**（去向容器集不再硬编码——改由用户档《未知未知/悬置区.md》§1.6 的「容器枚举（机读…」行派生，读不到即 **fail-closed 退出并打印查过的位置**，⛔ 静默回退旧词表；去向词判定由全文 `search` 改为**锚定句首**，依据段路径里的同名字样不再作证；RED 文案点名「转<词> 不在容器枚举」；自测加 T26-T31 六例＋开头把 `ZONE` 指向含枚举行的一次性种子件，⛔ 占位符路径把整轮自测打断在第一条 R1）｜`references/未知未知/悬置区.md` 出厂模板**新增**同词集枚举行（11 词·既有字段行零改动）。
+- **通道纠正（写在这里给后续端）**：本包 `references/` 全部是 `mirror-manifest.json` 的 `deident_only` 投影面，**手改无效**——实测 13:28 写入的模板枚举行 13:29 即被 fswatch 触发的全量同步用源还原（`md5` 回 `213b56ae`·mtime 仍 Jul 22＝`copy2` 保时间戳）。正规四步＝改源（`脚本中心/记忆蒸馏/suspend_verdict_gate.py`＋`开发工具/buluotuo-release-sync/assets/unknown-unknown-curation/悬置区.md`）→ partial commit（C37 源脏跳件闸要求源先定稿）→ `mirror-sync.py --only <id>` → 只提包面路径。
+- **验证**：包面件在装机形态沙箱（`HOME` 重定向＋随包模板播种 `ZONE`＋`distillation_scheduler.py`＋`distill_due_core.py`）**`SELFTEST:OK 39/39` RC=0**；作者机裸沙箱 36/39，红项＝`T30`（兜底件不存在）／`腿E W5·W6`（`moon_due` 缺 skill 依赖返回 None），播种同尺复跑即转绿＝环境依赖非本批引入；真源真 HOME 复跑 **39/39 RC=0**；双腿行为等价三探针（假容器／真容器／依据段含同名字）同判，词表各自从本机档派生 11 词；`mirror-sync` 回执「反向校验通过：源≡包（0 差异）｜隐私门禁 RED=0｜承诺路径门禁 RED=0（D14 由 `a9aa74f9c` 关闭）｜进包卫生 PASS」；`data_contamination_check` 在作者机为定义域拒绝（安全 no-op）。
+- ⚠️ **已知问题（出包前须处置）**：**存量装机档没有 §1.6 容器枚举行**（模板只随首装落盘，manifest 条目自述「不再同步 live 个人数据」）⇒ 老用户升级后本闸会 fail-closed，周拍／月拍链路当场不可用。修法待定（安装器加「枚举行缺则追加」的升级腿，与 2.2.37 G-01 的 SHADOW 锚点自愈同构，⛔ 让闸静默回退硬编码）。另：出厂模板 `显形` 字段值域仍是改版前的自由文本（`(转出目标 / 保留 / 升级课题 + 日期)`），与本闸的 R1-R4 口径不同源——本轮只点名，未改（属模板语义改版，须另行裁定）。
+
+## [2.2.36] — 2026-12-02
+
+### 修复
+
+- **豆包办公安装链收口（偏好指令注入断链配套·2026-12-02·并入 2.2.36·版本号不再进位）**：①`adapters/doubaowork/setup.sh` 全量 18 处 sed 替换值加转义（记忆中心路径含 `\`、`&`、`|` 时不再替换坏；沙箱用 `/tmp/a&b|c 记忆中心` 实测逐字正确）；②端用户进框件由 `templates/paste.md` 生成，其 §10-13 改为安装时从 `templates/customPrompt.md` 派生注入（单一真源，杜绝摘要版与全文手工双维护漂移），派生块不足 40 行即 exit 2 拒写残件；③`paste.md` 加末尾哨兵 `⟦EOF-PASTE-v3.9-20261202⟧`，端用户可自证粘贴完整；④沙箱实跑进框件 8,540 字符（85.4%，余量 1,460），花括号/方括号残留 0，脱敏五查（作者称谓/个人档案路径/本机用户名/日记库路径/私人表格数值）全 0；⑤`templates/customPrompt.md` 正文未动，哨兵仍 v3.8-tpl；⑥`INSTALL.md` 第6点开屏【升级更省心】补三条用户面说明（粘贴给全/粘漏可查/路径特殊字符不装坏），并订正开屏版本锚点口径（去掉与 GitHub 实况不符的"上次发布"表述）。
+- **Windows 真机 harness 五类红收口**（v2.2.35 的 CI 实证：13 个 job 中 12 个绿，win-full 唯一红）：
+  - **V9 控制台编码守卫缺位 12 件**：mirror-sync 的两条短路（字节恒等、mtime+size）使 UTF-8 控制台守卫注入永不触发，源≡包时守卫永远补不上。`_file_identical` 加 V9 前置判据（待注入件不算恒等）。另 2 件 `adapters/doubaowork` 脚本此前从未入 manifest，补登（991→993 条）。
+  - **T12 组件账实不符**（`digital_twin.files.devtools` 登记 276 实盘 247、`script_system.files` 登记 326 实盘 296）：分发裁剪把件移走后，件数登记仍是完整态数字。新增 `recount_component_accounts.py` 并接入 `generate_release.py` 裁剪后重算，件数按目标树实盘算（派生量，不回写母本）。
+  - **自陈待办无实物 2 条**：161 件作者侧评测件按分发裁剪移出包后，triwich 技能页仍在承诺的 2 个测试件不在了。白名单补登 2 条（22→24 条），不动技能页文案。
+  - **包内自造运行时日志 `platform_adaptation_check.log`**：pac 的 `log_line` 判据写反（只拦作者机绝对路径，占位符态反而照写）⇒ 源机/CI 每跑一次就在包内落一条日志，V15 / T2 / T10 / T15 四连红。改为占位符态（`[记忆共享中心]`）不落盘，用户机安装后按真实 MC 路径照常落盘。
+  - **T15 verify.ps1 装后 5 FAIL**：为上述四类在装后场景的下游症状，随根治消失。
+- **mirror 反查件数归一**：`component-versions.json` 的件数登记是随分发态变化的派生量，`_strip_volatile` 对这一个文件形态做数字归一，避免裁剪包与母本比对时恒红。
+
+## [2.2.35] — 2026-11-30
+
+### 发布档案（2026-12-02）
+
+- **已发布（2026-12-02）**：LAST-PUBLISHED 由 2.2.34 推进为 **2.2.35**；GitHub 公仓 `Five-layer-memory-system` main 推进至 `24fc160`，打 annotated tag **v2.2.35**，Release 资产 `Buluotuo-AllPlatform-V2.2.35.zip`（1558 件 · 10,788,611 B · sha256 `227b483f52b55fe4693c14964a0a358cd3f15c90b7202353e7a5abfd5a7d6a10`）与对应 `.sha256`；远端下载回验字节级一致。
+- **分发口径变更（自 v2.2.35 起）**：公仓按裁剪态发布（1563 文件），161 件作者侧开发工具与评测样品（triwich evals、devtools 副本、golden_samples、CI 编排等）不再进公仓，与安装包分发口径对齐；`.gitignore` / `.gitattributes` / `.package-lock` 等 5 件 git 管理件保留。
+- **候选 zip 处置**：11-30 两枚 candidate（`Buluotuo-AllPlatform-V2.2.35-candidate-20261130_192719.zip` / `_202912.zip`，1710 件、含 161 件分发排除件）已作废，移入 `_release/_superseded/` 并附 `作废说明.md`；正式交付以 `Buluotuo-AllPlatform-V2.2.35.zip`（1558 件）为准。
+- **本版装机实测**：13 端端到端矩阵 13/13 绿（teleagent 为规划占位，未计入）；zip 解压在隔离 HOME + 空 MC 首装 rc=0（豆包办公 N19 修复后 mc 742 件 · `.doubaowork-config` 9 件 · 12 Skill 到位）。
+
+### 修复
+
+- **TSL 双根根治**：`tsl_emit.py` v0.1→v0.2，跨端根找会话 UPS 台账、src 由 profile 推断、round/stamps/trees 统一落 `~/.cache/tsl_verify`，终结「已贴 TSL 树却被判缺失、每轮重贴」循环。
+- **TSL Stop 单生产者接线 + 双窗口隔离**：根目录 `tsl_tree_hook.py` 改为指向分身 v1.8 的软链（Stop 只验 `tsl_emit` 的 round artifact，不再自产树）；`tsl_verify` 仅在 bundle/round_id 存在时写 round，消除 session-only 误报；`tsl_round` 缓存根统一 `~/.cache/tsl_verify`，round 与 hook 运行证据按 session 分文件，消除同端双窗口互读对方账本导致的 `round session 不匹配` 假红。验证：round 12/12、emit 8/8、tree_hook 9/9、closeout 23/23、verify 27/27 加变异。
+- **铁律到期提醒接线**：`ttl_expiry_guard.py` v0.3→v0.4，铁律版正文 TTL 入扫描域并按编号点名；`ups_aggregator.py` v1.2→v1.3，Qoder Desktop profile 增挂 ttl_expiry（7 provider）。
+- **成长箱月度铁律审计**：`growth-box` v4.21.0，flow-C v1.12 新增「铁律到期审计」并行轨，`ironlaw_audit.py` v1.0 只读产到期清单（四问三值，刷戳/并入/退役仍须用户终审）。
+- **铁律 12 条补 TTL 戳**：三层规则 v8.60（004/005/006/008/011/012/013/014/015/016/018/019，分批 12-15/01-15/02-15），009 占位不补；策展三份同步。
+- **规则模板 TTL 基期通用化**（用户令「TTL 要通用·彻底根治」·2026-12-01）：病根＝包模板发的是**作者侧复审账**（安装器只复制不重算），用户机继承作者机日期，且包内 4 条 2026-12-01 戳让用户装完当晚即「已过期」；而真源→策展→包只保后一段，真源刷戳（003/020/021/022→2027-03-01）未过到包＝mirror 假绿。改法＝①策展/包模板三件绝对日期全改相对基期 `过期: 安装日+Nd`（58/1/11 处，含表格内与头行）；②`install_scripts.py` 新增 `_ttl_base_resolve`：首装按安装日算，升级逐条沿用本机已有日期（⛔不重置到期时钟·否则审计永不到期）；③真源详解存档版 8 处过期戳刷 2027-03-01；④新增 `脚本中心/守卫/rules_ttl_base_gate.py` 三面门禁（版本/条号/戳数/无绝对日期）挂发版预检 **D13**。验证＝隔离沙箱首装 58/58 解析为当天+90、0 未解析、0 过期戳；二跑升级 58 条全沿用且判 UNCHANGED；三面门禁红 0（策展裁剪 1 戳＝铁律-045 源5/策展4，已点名）；`md_table_shape_guard --gate` delta 红 0（3 键补录，列数前后一致有实证）。
+- **全平台安装与升级修复**：待办白名单改用路径/目标/内容指纹稳定键；补 `route_guard_config.json` 并做 24 小时去重；TSL 默认端名改为 unknown、统一缓存根、稳定会话身份优先，pre-Stop 返回 PENDING 不读旧账；Windows 移除 POSIX x-bit 假设；安装器补 SHADOW frontmatter 与包版本迁移、先部署 Skill 再做端适配检查；Qoder CN 升级保留用户 Hook 且只校验一条聚合器；Antigravity 标题命名补 `session_title_utils.py`；Hermes 隔离 HOME、解释器发现与 plugins YAML 修复；LobsterAI 插件注册改为 Python 合并。
+- **发布顺序根治**：新增 `release_ci_gate.py` 与 `release_preflight.py` D12，必须拿到精确 SHA 的 `ci-matrix` 全作业成功且包含 `win-full`，pending、失败或缺作业一律拒发。
+
+### 新端 · Qwen Work 一等端入包（2026-12-01）
+
+- **端适配整块落地**：`adapters/qwen/` 7 件入包——`capability.yaml`（13 能力键 + 12 缺失语义 + 5 系统文件落点 + `hooks_surface.delivered` 14 条 + 11 个禁逐件直挂的 UPS provider + 4 条 `extra_hooks` + `twin_surface`）、`setup.sh`（7 步幂等）、`hooks/register_hooks.py`（`settings.json` 注册面**单点写 + 读回验证**·端中立件·名单只认 capability）、`rules/{core-soul,core-user,core-memory}.md`（由 `references/templates/` 母本**机械投影**·⛔不手抄）、`templates/AGENTS.md`（三合一：IDENTITY 角色 + 自定义指令 + **K2 恒驻核标记对区**）、`templates/doenglingz-core-header.md`、`README.md`。
+- **端特性（⛔四值取自本端实测·非同族端文档）**：配置根 `~/.qwenworkcn/`；注册面 = `settings.json` hooks **3 事件 14 命令**（UPS 单入口 + Stop 逐件直挂）；⛔注入面 = `awareness/main/` **固定四个文件名**（⛔不是 `rules/` 目录全件常驻·⛔未取证宿主是否 glob 同目录其他 `.md` ⇒ 只写固定四名）；stdout→模型**仅 `SessionStart` / `UserPromptSubmit`**（⛔Stop 的 stdout 只落盘不进上下文）；多钩子 stdout = **拼接**语义（⛔WorkBuddy 的 envelope 同 key 覆盖行为不可外推本端）；恒驻核**双通道**（`AGENTS.md` K2 标记对区 + SessionStart 主路 / UPS 每会话首轮兜底·因 bare/headless 路由不触发 SessionStart）。
+- **`hooks_registration: setup`**：注册面交端 setup 单点写（安装器 ③ 跳过 ⇒ 无双写点）——因本端实挂命令体带 env + 参数（`--src qwenwork` / `--profile qwenwork` / `--hook-protocol=text` / `DOENGLINGZ_CONFIG_DIR`），走标准分支会落「分身台账端归属写错」的签名串端（2026-09-09 用户定红线同型）；根治正解在共享件补 `DOENGLINGZ_SRC` 支路（工单件①续条），⛔不在端 bash 里另造判端逻辑。
+- **新增包内源件**：`references/scripts/qwenwork_session_start_inject.py`（恒驻核注入器 v1.2·记忆中心根改为**上溯解析**·⛔去硬编码目录名）、`references/scripts/qwenwork_title_namer.py`（标题命名适配器·写 transcript `custom-title` 记录）。
+- **派生件机械重建**：`adapters/CAPABILITY-MATRIX.md` 经 `gen_capability_matrix.py` 重建为 **14 端 × 11 能力**（本端列 9✅ / 2❌·**他端行零漂移**·⛔手改矩阵）。
+- **验证**：隔离沙箱真装**四腿**全绿（`DRY` 零写入 rc=0 / 首装 rc=0 / 二跑 rc=0 幂等·keep=4·等号=10 / **腿④ 沙箱内注册面体检 14/14 参数合法 + 运行态无哑火 ⇒ 用户机上同样全绿**）·注册面读回 `UserPromptSubmit×2 + SessionStart×2 + Stop×10 = 14` 与作者机活体逐条同构 ·K2 标记对注入成功且切片 hash 替换成功 ·`bash -n` rc=0 ·`py_compile` rc=0 ·卫生扫描 **零 `/Users/`、零私人称呼** ·矩阵 `--check` 幂等。
+- **同轮参数/深度根治（2026-12-01·你报错「rule_three_layer_guard.py: error: unrecognized arguments: --src qwenwork」逼出）**：①`rule_three_layer_guard.py --src qwenwork` ⇒ 该件 argparse 无 `--src` ⇒ **铁律三层守卫每轮 Stop 都在崩**（rc=2·stdout 空·stderr 不进上下文 ⇒ 无人看见）→ 改 `args: "--deliver"`（对齐 Qoder Desktop 先例·Stop 挂载用法）；②`tsl_closeout_guard.py` / `tsl_tree_hook.py` / `crossend_guard.py --src qwenwork` ⇒ 三件**无** `--src` 处理（自造参数）→ 删；③`doenglingz_guard.sh` 用 `$(dirname $0)/../../脚本中心/` **相对定位** MC 根 ⇒ 落平铺层（`<配置根>/hooks/`）拼出不存在的路径 ⇒ **童灵守护三查哑火**→ 改 **.py 形态** `doenglingz_guard.py --check --src qwenwork`（走 env 定位·无深度脆弱；`--src` 决定端台账/W1 水位线分键，缺了回落 qodercn＝签名串端）⇒ twin 三件 `src` 同步改 `references/digital-twin/devtools`（⛔原 `references/scripts` 落平铺层 ⇒ **用户机上同样会哑**）；④端运行路径声明 `<配置根>/doenglingz/runtime_paths.json` 缺失 ⇒ 端守卫 hard fail（安装器节点8 的唯一写入口 `write_runtime_paths` 生成）。**新增随包仪器** `references/scripts/hook_args_validity_guard.py`（注册面参数合法性 + 运行态合成载荷实跑·⛔不污染端状态·负例 5/5 MUT:OK）。
+- **同轮全包 verify 阻塞根修（2026-12-01·第 2 轮）**：现象＝`install_scripts.py --verify --platform qwen` 跑 20+ 分钟 0 字节未走到尾。真相是**三层**：表象「慢」→ 实层前置门禁 `platform_compat.py` **单跑 5:03**（非死锁）且**报红 2 项**（本端上批新建的两个接入件）→ 根层那两件**从未进 `mirror-manifest.json`** ⇒ 从未过 `mirror-sync` 变换链 ⇒ `build_strips.inject_console_guard` 不给它们注入 Win 三流守卫 ⇒ L2「stdin 编码对等」判红。**病根＝用自写投影脚本落包（＝第二本账＝绕过整条变换链：脱敏 / 裁剪 / 守卫注入全丢）**。修法＝两件 + 本端 3 个 QA 守卫（`qwenwork_format_sync_guard.py` / `qwenwork_ups_integration_guard.py` / `hook_args_validity_guard.py`）进 manifest 走**正路**投影（`mirror-sync --only <ids>`），回执：**反向校验 源≡包 0 差异 · 隐私门禁 RED=0 · 承诺路径 RED=0**；**本端链在册 11/11**。
+- **交付面三腿闭合（判据：包里有源 ①安装器注册 ②装机后有自检腿；差集 = 包内源 ∖ (ROSTER ∪ DT_SUITE) 必须为 0）**：端声明为端侧能力的 4 个脚本（`ups_aggregator.py` / `qwenwork_title_namer.py` / `qwenwork_session_start_inject.py` / `doenglingz_guard.py`）**全部在 ROSTER** ⇒ **差集 = 0**。隔离干净机（`sbx3`）逐域落位实测：Skill **10 软链** / 脚本中心 **350 件**（清单 911·落 348）/ 钩子部署 **65 件** + 注册面 **14/14** 读回 / 数字分身套件 **55 件**（scripts16·devtools14·guards4·gates5·k2-gen3·hexaco7·onboarding4）/ 联邦知识引擎 **24 件**（内嵌 `<MC>/脚本中心/知识联邦引擎/`）/ 系统文件模板四件 **4/4** 落位；**五系统文件声明 5/5**（SOUL·IDENTITY·USER·MEMORY·自定义指令——本端无独立 IDENTITY/自定义指令文件位 ⇒ 由 `AGENTS.md` 三合一承载·只声明「职责各有承载」不要求同名文件）。
+- **端 `setup.sh` 两处真缺陷根修（2026-12-01）**：①`[3/7]` 把「AGENTS.md 必落」与「K2 恒驻核块有真实切片」**耦进同一条件** ⇒ 切片来自**用户自己的**规格书（答题+跑生成器才有）⇒ 干净机必然没有 ⇒ **端接入永远 rc=1**、用户机「安装完成」永远带一条红项 → 解耦：承载件必落、后置产物未就绪落**明确待生成占位**（⏳ 不记绿、⛔不算红）+ 已存在文件**只补标记对区、其余不覆盖**（幂等）；②`[6/7]` 自验证只 `grep` 标记对**在不在** ⇒ 空壳也判绿（假绿）→ 分级为「文件在位 ✅ / 内容待生成 ⏳ / 结构缺失 ❌」（⛔不拿「标记在不在」判「内容在不在」）。
+- **全包 verify 跑到尾（EXIT=0）**：`--verify --platform qwen` ⇒ 发布面内容级门禁 **18 项通过**（空/近空件 + Unix-only 导入守卫 + **编码**/配对等）·版本 **2.2.35 无差量** ·**本端交付面 14/14 钩子已落盘并注册**（全端 ROSTER 47 件·端SSOT 口径）。配套全量安装 EXIT=0（脚本中心 348 件 · 数字分身 53 件 · 47 钩子落盘 · 回执 `verdict=ok`·能力 12 项 required 缺 0 · 端二次委派 rc=0·首次未完成判定撤销）。**报绿自带证**：L2 真实分母 = 读 stdin 的 **93 件**（包内 `.py` 1007 件中，其余 914 件不适用·⛔非漏检）·L2 实测 **93/93**；机械核门禁「累积 issues 后再 `return []`」= **0 处**（现有 2 处均在函数开头·无可丢）⇒ 结论未被提前丢弃。
+- **诚实边界**：⛔**Windows `setup.ps1` 未交付**（本适配当前只交付 macOS 形态 `setup.sh`·待 Win 真机补证）；⛔`tsl_echo_hook.py`（TSL 清单注入层）与 PreToolUse 岗位触达未挂载（按 gap 显形·不谎称已支持）；⛔`adapters/teleagent` 仍是未适配占位（他端·不代建）；⛔**SOUL 的「格式骨架唯一真源」指针在用户机上死**——`记忆蓝图/04_系统文件设计/回复格式设计哲学/01-回复格式通用契约.md` **不随包**（通用模板 v1.7 与 `adapters/qoderdesktop` 同款指针 ⇒ **包面共性·非本端独有**）⇒ **功能不受影响**（SOUL 模板自身承载格式合同）但属**文档级死指针**，修法二选一待裁：①契约随包 + 落 `<MC>/记忆蓝图/…`（包面改·影响全端）②SOUL 指针改指包内可达路径；⛔**设计哲学参考面不随包**（`references/templates/记忆蓝图/` 13 件 = 包内母本/留档·安装器对 `references/templates/` 只按名单取件：铁律版/摘要版/详解存档版 3 件 → `<MC>/记忆规则/`）⇒ 用户机 `<MC>/记忆蓝图/` 只有 TSL 骨架 1 件，**跨端适配规范 / 回复格式契约 / 品格·MEMORY 设计哲学等参考文档不在用户机**（**运行时链完整**：骨架→答题→填规格书→跑生成器→切片→AGENTS 标记对区→钩子注入；缺的是「读规范再改」的参考面）；⛔`核心层/`（CORE.md）·`潜意识层/`（SHADOW）·`童灵·人格规格书.md` 在**干净机上必然缺**——来自端用户自己答题造分身（安装器明写「step5 未完成·装机中途态·终验交给安装器 verify」）⇒ 干净机缺是**正确态**非缺陷。
+- **配套哲学回流**：`记忆蓝图/04_系统文件设计/安装包设计哲学/附录A参考实践-Qwen Work端适配记录.md` v0.1（新建）+ `01-安装包设计通用规范.md` v2.20（端实践登记表加行）；`注入机制设计哲学/02-实例/Qwen Work注入机制设计哲学文件.md` v1.0（新建）+ `01-注入机制设计通用规范.md` v1.5（§五 平台实例名单补本端）。
+
+- **执规编号冲突根治 + 包面规则随动（2026-12-01·Qwen Work·第3轮）**：作者侧 v8.61（豆包办公 `6aa12ca2a`）晋升执规「绿灯分母外部声明」误占 009，撞既有「认知刷新」执规-009（详解版同层同号）→ 新晋升条让位改执规-010；三层升 v8.62、策展三份 v8.60→v8.62 随动、包内 `references/templates/用户基本规则-{铁律,摘要,详解存档}版.md` 投影 v8.62（消 d8 双内容面红）。新建 `rule_id_uniqueness_guard.py`（同层同号硬红／跨层同号异义告警·负例夹具 6/6·MUT:OK·真实文件级变异抓红 rc=1）入册 + §四注册表 + launchd 日检。根因＝晋升管线取号无唯一性闸·全库此前无此机检=仪器盲区。
+
+### 说明
+
+- 本条为包源更新；LAST-PUBLISHED 仍为 2.2.34，未推送/未发版前不得称已发布。
+- 包内脚本与规则已由 mirror-sync 定向同步并反向校验通过（0 差异）。
+- **Qwen Work 端新增验证读数（2026-12-01·本端跑批）**：隔离干净机全量安装 **EXIT=0**（脚本中心清单 911·落盘 348 · 数字分身 53 件 · 47 钩子落盘 · 端二次委派 rc=0·首次未完成判定撤销 · 安装回执 `verdict=ok`·能力 12 项 required 缺 0 · 组件缺 0 · 降级 0）；全包 `install_scripts.py --verify --platform qwen` **EXIT=0**（发布面内容级门禁 18 项通过 · 版本 2.2.35 无差量 · 本端交付面 **14/14** 钩子已落盘并注册·端SSOT 口径）；交付面三腿闭合差集 = **0**（端声明 4 个端侧能力脚本全在 ROSTER）；本端链在 mirror manifest 在册 **11/11**。
+- **验证**：前轮 12/12 官方 capability 端完成 macOS 隔离安装、二跑、verify；TSL 27/27 加变异、tsl_emit 8/8、Qoder CN 102/0、升级回归 15/15；最终 staging 生成器 E2E、Loop、平台兼容、内容与结构门禁通过。完整 12 端矩阵与真实 Windows CI 尚未在最终 staging 上重跑，发布前必须补证。
+
+### 包源同步（2026-12-01·豆包办公）
+
+- **同步进包 15 件**：`twin_distill_watch.py`（日记源占位符 `[日记仓库]`→真源路径·指纹基线重建）、`unified_distill_apply.py`（`stance` 源→L3 为方向隔离合法例外，其余「你→童灵」仍只可 L2）、`distillation_scheduler.py`（「今日/近日到期」显形块，与逾期提醒面分离）、`ironlaw_audit.py`（空号/已合并占位条不参与到期判定）、`regen_ailib_index.py`（默认根由占位符改候选路径探测，真源优先软链兜底）、铁律三层（v8.60→v8.62·新增执规-010「绿灯分母外部声明」（v8.61 晋升时误占 009，撞既有执规-009 已改号）＋`rule_id_uniqueness_guard.py` 编号唯一性机检＋003/020/021/022 到期复审刷戳 2027-03-01＋自检清单第 6 项口径校正＋详解存档版 8 处过期戳刷戳），`growth-box` 4.21.0（`ironlaw_audit.py` v1.0 入包·dependencies 25→26）。hooks/scripts/digital-twin/devtools 三副本与源逐字一致（`filecmp` 全过），`py_compile` 0 失败。
+- **不随包分发**：`成长箱/learnings/LEARNINGS.md`、`AI学习库/立场卡#S1135`、各类蒸馏报告与月报属作者端实例数据，非模板，不回填包。
+- **本条为包源更新；LAST-PUBLISHED 仍为 2.2.34，未推送/未发版前不得称已发布。候选 zip（`_release/Buluotuo-AllPlatform-V2.2.35-candidate-20261130_202912.zip`）为 11-30 快照，相对本次包源更新已过期，需在发版 Loop 中重出并重算 sha256。**
 
 ## [2.2.34] — 2026-11-30
 

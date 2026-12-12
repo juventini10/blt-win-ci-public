@@ -20,8 +20,12 @@ try:
 except Exception: pass
 import sys as _sys, os as _os; _SCROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))); _SCROOT in _sys.path or _sys.path.insert(1, _SCROOT)  # sc-rootfix-20261014 域搬补路
 import sys,os,json
+_MC_PLACEHOLDER = "[记忆共享中心]"
+_MC_AUTHOR = _MC_PLACEHOLDER
+if not (os.path.isabs(_MC_AUTHOR) and os.path.isdir(os.path.join(_MC_AUTHOR, "脚本中心"))):
+    _MC_AUTHOR = os.path.join(os.path.expanduser("~"), "个人" + "AI档案")
 for _p in (os.path.dirname(os.path.abspath(__file__)),  # 同目录自推导（用户侧=脚本中心·transcript_reader 同部署面·2026-09-30 by ZCode）
-           os.path.expanduser("[记忆共享中心]/脚本中心"), _SCROOT):  # 2026-10-04 修脱敏残留：原两项均为开发工具(重复)，第二项应为脚本中心(端用户部署面兜底)
+           os.path.join(_MC_AUTHOR, "脚本中心"), _SCROOT):  # 2026-10-04 修脱敏残留：原两项均为开发工具(重复)，第二项应为脚本中心(端用户部署面兜底)
     if os.path.isdir(_p) and _p not in sys.path:
         sys.path.insert(0, _p)
 import transcript_reader as _tr  # 跨端解析·单一真源（2026-09-23 童灵根治）
@@ -34,7 +38,12 @@ try:
 except Exception:
     _session_d_tier = None
 FRESH_WINDOW_SEC = 600  # stamp 时间戳落在此窗口内 = 本回合产物（非 D3 档树义务为零 ⇒ 只可能是 AI 自跑）
-CACHE = os.environ.get("TSL_VERIFY_CACHE") or os.path.expanduser("~/.cache/tsl_verify")
+# v0.6（2026-12-05·Qoder Desktop·皮叔令「符合愿景去根治」·§二·六十三 认账台账不得落缓存）：
+#   eight_check.log 承担认账职责——它是 L5「守护三查痕」的判定源之一（_oklog 每轮写 OK/MISS），
+#   清缓存即丢认账 ⇒ L5 回落口径读不到 ⇒ 判据失真。改落被操作对象同目录（本端配置根），
+#   env TSL_VERIFY_CACHE 覆盖仍优先（判据2·夹具隔离靠它）。
+CACHE = os.environ.get("TSL_VERIFY_CACHE") or os.path.join(
+    os.environ.get("DOENGLINGZ_CONFIG_DIR") or os.path.expanduser("~/.qoder"), "tsl_closeout")
    # ^ 2026-09-26 补测试缝：自测/探针须可整根重定向缓存根，否则夹具会往真 stamps.log/eight_check.log 里写条目（本轮实测污染过 1 条假 stamp，已删）。
 __version__ = "v1.3"   # v1.3（2026-11-29·Qoder CN·round 绑定根治）：只认最后真实 user 后的 fenced TSL block，按 session/bundle/stdout 哈希精确比对；层行解析加锚，归因总览含 L0 不再误报。前值 v1.2。   # 版本机械载体（2026-09-26 与注入器同律：⛔版本只活在文档手写号里）· v1.0 腿1 档位门控（2026-10-05 童灵代行）· v1.1 change⑥联动 tree_hook 当回合真跑证据（2026-10-09 Qoder 任务卡：⛔把 hook 代跑判成假红）· v1.2(2026-10-30 Qoder CN·假红「tier=无档位」根治配套)：档位腿原先靠每条钩子命令各写 TSL_INJECT_STATE 才对，本端只写了 DOENGLINGZ_CONFIG_DIR ⇒ 子件读 WB 根 ⇒ 本会话 D3 查成空 ⇒ 每次 Stop 一条假红；tsl_tree_hook v1.6 已把默认根归一到三段式，本件加 T-CFG 代码面用例（端根 env 穿透＋TSL_夹具缝优先·自测 17/17）。⚠️ 施工自曝：T-CFG 首两跑皆红，两次都是**夹具自己错**（先把台账文件名写成 inj.jsonl，再拿 12 小时前的旧 ts 撞 session_d_tier 的 60min 新鲜期）——判据没坏，仪器先坏，见 PAT-058。
 def _narration_vs_tree(text, tree_text):
@@ -178,21 +187,22 @@ def _stamp_fresh(stamp, window=FRESH_WINDOW_SEC):
     return False
 
 
-def _hook_ran_evidence():
-    """v1.1（2026-10-09 Qoder 任务卡·六改点⑥）：tree_hook 当回合是否真跑过 tsl_verify。
-    tree_hook 跑通即写 tsl_tree_hook_ran.json（ts 新鲜＝本回合产物）。
-    ⛔ 不把「hook 代跑·AI 被踹回前未自跑」判成红（假红违三纪律3保守判定）。
-    注：证据落独立文件而非 stamps.log——stamps.log 格式归 tsl_verify 所有，跨写
-    src=tree_hook 行会破坏 tsl_verify 自有解析（更糟的复发），故用隔离证据通道。"""
+def _hook_ran_evidence(sid=""):
+    """v1.1（2026-10-09 Qoder 任务卡·六改点⑥）：tree_hook 当回合是否真跑过。
+    2026-11-30 Qoder Desktop 并发根治：证据按 session 分文件并校验 sid，
+    防止 A 窗口拿 B 窗口的新鲜证据冒充本回合已跑（假绿）。"""
     import datetime as _dt
     try:
-        from tsl_tree_hook import HOOK_RAN as _HR
+        from tsl_tree_hook import hook_ran_path as _hrp
+        _HR = _hrp(sid)
     except Exception:
         _HR = os.path.join(os.path.expanduser("~"), ".workbuddy", "tsl_tree_hook_ran.json")
     if not os.path.isfile(_HR):
         return False
     try:
         d = json.load(open(_HR, encoding="utf-8"))
+        if sid and str(d.get("sid", "")) != str(sid):
+            return False
         _ts = _dt.datetime.strptime(d.get("ts", ""), "%Y-%m-%d %H:%M:%S")
         return (_dt.datetime.now() - _ts).total_seconds() <= FRESH_WINDOW_SEC
     except Exception:
@@ -395,13 +405,18 @@ def _selftest():
     import shutil as _sh
     _sh.rmtree(td, ignore_errors=True)
     return 0 if ok == n_cases else 1
-    print("自测 %d/%d %s" % (ok, len(cases) + 1, "全绿" if ok == len(cases) + 1 else "有红"))
-    return 0 if ok == len(cases) + 1 else 1
 
 
 def main():
     import sys as _s
-    if "--self-test" in _s.argv:
+    # 自检旗改单行 sys.argv 语境（2026-12-06 B-2 同族第 4 例接线·守卫编写规范 §3.0·5）：
+    #   原写法 `if "--self-test" in _s.argv:` 是 `import sys as _s` 的**别名形**，该行不含
+    #   add_argument／sys.argv／argv[／in argv 任一语境，被 guard_selftest_check.detect_entry_flag
+    #   的语境闸判成 None ⇒ 本件自测有牙却整件不在体检面（假死），却同时躺在「83 个守卫无
+    #   self-test」差集名单里＝双向失真。`sys.argv` 与 `_s.argv` 是同一对象（本文件 L22
+    #   `import sys,os,json`，L416 亦直接用 `sys.stdin`），改写逐字等价；⛔动判据、⛔动 rc
+    #   契约（`return _selftest()` 分支与其余入口逻辑一字未改）。
+    if "--self-test" in sys.argv:
         return _selftest()
     try: data=json.load(sys.stdin)
     except Exception: return 0
@@ -415,7 +430,7 @@ def main():
     qcn_round_valid = False
     qcn_artifact = None
     cache_dir = CACHE
-    _rp = _tround.round_path()
+    _rp = _tround.round_path(session_id=sid)
     _round_fresh = False
     try:
         import time as _time
@@ -426,7 +441,7 @@ def main():
         cache_dir = _tround.cache_root()
         # 全端统一：只取最后真实 user 后的回复，且只认当前 session/bundle 的唯一 fenced block。
         text = _tround.round_text_from_transcript(tp) or text
-        qcn_artifact = _tround.load_round()
+        qcn_artifact = _tround.load_round(_rp)
         latest = _tround.latest_bundle(sid, _tround.config_root())
         bid = str((latest or qcn_artifact or {}).get("bundle_id", ""))
         _ok, _why = _tround.validate_reply(text, qcn_artifact, sid, bid)
@@ -484,7 +499,7 @@ def main():
     # v1.1（2026-10-09 Qoder 任务卡·六改点⑥）：closeout 判据联动——认「tree_hook 当回合真跑」
     #   tree_hook 跑通即写 tsl_tree_hook_ran.json（_hook_ran_evidence 验 ts 新鲜）。
     #   ⛔ 把「hook 代跑·AI 被踹回前未自跑」判成红（假红违三纪律3保守判定）。
-    if not ran and _hook_ran_evidence():
+    if not ran and _hook_ran_evidence(sid):
         ran=True
     if not ran:
         _v("输出了TSL清单但tsl_verify未跑（last_run缺失或不可解析）")
