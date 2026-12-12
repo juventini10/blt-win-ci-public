@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# version: v0.1
+# version: v0.2
+# v0.2（2026-11-30·Qoder Desktop·连续两轮 TSL 对账异常）：双根根治——跨端根找会话 UPS 台账、src 由 profile 推断、round/stamps/trees 统一落 ~/.cache/tsl_verify（与 Stop 钩子同根）；修前默认落 ~/.qoder-cn/tsl_verify 且 src=qodercn，Stop 判 stamp-unverifiable 后每轮重产树。
 # REG: family=守卫|registry=记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/守卫编写规范.md§四|board=记忆蓝图/04_系统文件设计/布洛陀脚本架构设计哲学/03-进度看板.md
 """tsl_emit.py — Qoder CN TSL 单生产者与唯一代码框出口。
 
@@ -34,10 +35,49 @@ def _fail(msg: str, code: int = 2) -> int:
     return code
 
 
-def emit(session_id: str, since: str, bundle_id: str = "", src: str = "qodercn",
+def _last_run_ts(cache_root: str, src: str):
+    """从 stamps.log 取本端上次 TSL 运行时刻（无则 None）。
+
+    v0.3（2026-12-04·皮叔令「按推荐处理」·派单卡件 A-A2）：窗口连续化。
+    病源＝钩子每轮注入的 --since 恒为本回合起点，而 L7-1 判据按 Logged 时刻判入窗
+    （tsl_verify.py:384 `if dt < since: continue`）⇒ 记录只在其写入那一轮的窗口内可见，
+    下一轮窗口起点后推即判「本回合无新增」。实测 14:06 写的 4 条记录，
+    14:10/15:12/15:14/15:16 四轮窗口全判红。
+    修法＝窗口取 min(传入 since, 上次运行时刻)，使窗口覆盖「上次 TSL 之后」而非仅本回合。
+    """
+    p = os.path.join(cache_root, "stamps.log")
+    if not os.path.isfile(p):
+        return None
+    last = None
+    try:
+        with open(p, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                parts = line.rstrip("\n").split("\t")
+                if len(parts) >= 2 and ("src=%s" % src) in parts[1]:
+                    # ⛔截断到分钟：stamps.log 记的是 'YYYY-MM-DD HH:MM:SS'，
+                    #   而 tsl_verify 的 --since 校验要求 'YYYY-MM-DD HH:MM'（rc=2 参数错误）。
+                    last = parts[0].strip()[:16]
+    except Exception:
+        return None
+    return last or None
+
+
+def emit(session_id: str, since: str, bundle_id: str = "", src: str = "unknown",
          config_root: str = "", check_only: bool = False) -> int:
     root = os.path.abspath(os.path.expanduser(config_root)) if config_root else tr.config_root()
     latest = tr.latest_bundle(session_id, root)
+    if not latest:
+        # 端根探测：config_root() 默认按 .qoder-cn/.qoder/.workbuddy 顺序取首个存在目录，
+        # 多端共居机上会落到别的端的根。按 session 在已知端根里找真实 UPS 台账，找到即用。
+        for alt in (".qoder", ".qoder-cn", ".workbuddy"):
+            altp = os.path.join(os.path.expanduser("~"), alt)
+            if os.path.isdir(altp) and altp != root:
+                latest = tr.latest_bundle(session_id, altp)
+                if latest:
+                    root = altp
+                    break
+    if not src:
+        src = str((latest or {}).get("profile") or (latest or {}).get("src") or "qodercn")
     bundle_source = "ups"
     if latest:
         bid = bundle_id or str(latest.get("bundle_id", ""))
@@ -50,8 +90,13 @@ def emit(session_id: str, since: str, bundle_id: str = "", src: str = "qodercn",
             "%s|%s|%s" % (session_id, since, _dt.datetime.now().isoformat(timespec="seconds")))[:12])
     if not bid:
         return _fail("round bundle_id 为空")
-    round_path = tr.round_path(root)
+    round_path = tr.round_path(root, session_id)
     cache = tr.cache_root(root)
+    # v0.3 窗口连续化：取 min(传入 since, 上次运行时刻)，使窗口覆盖「上次 TSL 之后」。
+    # ⛔只放宽不放宽过头：min 保证窗口不早于上次运行，也不早于调用方要求的起点。
+    _last = _last_run_ts(cache, src)
+    if _last and _last < since:
+        since = _last
     env = dict(os.environ)
     env.update({
         "TSL_CONFIG_ROOT": root,
@@ -94,7 +139,7 @@ def _selftest() -> int:
     def ck(name, cond, note=""):
         nonlocal ok, bad
         print(("  ✅ " if cond else "  ❌ ") + name + (" | " + note if note else ""))
-        ok += int(cond); bad += int(not cond)
+        ok += int(bool(cond)); bad += int(not bool(cond))
     try:
         root = os.path.join(td, ".qoder-cn")
         base = os.path.join(td, "base")
@@ -106,19 +151,27 @@ def _selftest() -> int:
             f.write(json.dumps({"ts": now.strftime("%Y-%m-%d %H:%M:%S"),
                                 "session_id": "s1", "bundle_id": "b1"}) + "\n")
         old_env = dict(os.environ)
+        for _k in ("TSL_ROUND_PATH", "TSL_VERIFY_CACHE", "TSL_CONFIG_ROOT"):
+            os.environ.pop(_k, None)
         os.environ["BULUOTU_BASE"] = base
+        os.environ["TSL_VERIFY_CACHE"] = os.path.join(td, "cache")  # 全局缓存根已统一：夹具必须整根重定向，⛔污染真账
         try:
             rc = emit("s1", (now - _dt.timedelta(minutes=1)).strftime("%Y-%m-%d %H:%M"),
                       config_root=root, check_only=True)
             ck("T1 单生产者端到端", rc == 0)
-            art = tr.load_round(tr.round_path(root))
+            art = tr.load_round(tr.round_path(root, "s1"))
             ck("T2 round 绑定 session/bundle", art and art.get("session_id") == "s1" and art.get("bundle_id") == "b1")
+            ck("T2b 缺省端名不猜 qodercn", art and art.get("producer") == "unknown")
             ck("T3 stdout 哈希绑定", art and tr.sha256_text(art.get("full_stdout", "")) == art.get("stdout_sha256"))
             ck("T4 错 bundle 拒绝", emit("s1", "2026-11-29 13:00", bundle_id="bad", config_root=root, check_only=True) != 0)
             rc2 = emit("s2", "2026-11-29 13:00", config_root=root, check_only=True)
-            art2 = tr.load_round(tr.round_path(root))
-            ck("T5 无 UPS 端落 local round", rc2 == 0 and str(art2.get("bundle_id", "")).startswith("local-"))
+            art2 = tr.load_round(tr.round_path(root, "s2"))
+            ck("T5 无 UPS 端落 local round", rc2 == 0 and art2 and str(art2.get("bundle_id", "")).startswith("local-"))
             ck("T6 唯一 fenced block", len(tr.extract_tsl_blocks(tr.fenced_block(art["full_stdout"]))) == 1)
+            rc3 = emit("s1", (now - _dt.timedelta(minutes=1)).strftime("%Y-%m-%d %H:%M"),
+                       src="workbuddy", config_root=root, check_only=True)
+            art3 = tr.load_round(tr.round_path(root, "s1"))
+            ck("T7 显式端名写入 producer", rc3 == 0 and art3 and art3.get("producer") == "workbuddy")
         finally:
             os.environ.clear(); os.environ.update(old_env)
     finally:
@@ -134,7 +187,7 @@ def main() -> int:
     ap.add_argument("--session", required=True)
     ap.add_argument("--since", required=True)
     ap.add_argument("--bundle", default="")
-    ap.add_argument("--src", default="qodercn")
+    ap.add_argument("--src", default="unknown")
     ap.add_argument("--config-root", default="")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()

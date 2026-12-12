@@ -146,13 +146,20 @@ def main():
     if "--selftest" in sys.argv:
         return _selftest()
     ap = argparse.ArgumentParser()
-    ap.add_argument("--tree", default=TREE)
+    ap.add_argument("--tree", default="")
     ap.add_argument("--session", default="")
     ap.add_argument("--bundle", default="")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--code-block", action="store_true")
     ap.add_argument("--emit-block", action="store_true")
     a = ap.parse_args()
+    if not a.tree:
+        root = tr.config_root()
+        if os.path.basename(os.path.normpath(root)) == ".qoder-cn":
+            # 2026-11-30 并发根治：round 按 session 分文件，有 session 时优先读本会话。
+            a.tree = tr.round_path(root, a.session) if a.session else TREE
+        else:
+            a.tree = TREE
     body, stamp, err = read_tree(a.tree)
     if err:
         print(err); return 1

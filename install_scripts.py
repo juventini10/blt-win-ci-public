@@ -29,6 +29,7 @@
 """
 
 import argparse
+import ast
 import io
 import glob
 import json
@@ -70,6 +71,12 @@ _LANDED_INDEX = None  # P12 根治：deploy_hooks 全量落地件索引 [(rel, s
 # v2.0.1 多端：注册期已知端与配置根（默认 workbuddy=旧行为；--platform 分支覆盖）
 _PLATFORM_ID = "workbuddy"
 _CFG_ROOT_ABS = os.path.join(os.path.expanduser("~"), ".workbuddy")
+# 本端 capability 全文（工单件① 数据化·2026-12-01）：端专属注册 env/args、聚合入口、核验形态等
+#   机制开关一律经 `_cap_get()` 读声明，⛔再用 `_PLATFORM_ID == "<端名>"` 当判据。
+#   端中立原则：adapters/<端>/capability.yaml 是唯一数据源，新端接入不改安装器。
+_CAP = {}
+_NT_WIRING_WARNED = set()   # 同名件只点名一次（⛔每条 ROSTER 刷一行=告警疲劳）
+
 SETTINGS = os.path.join(os.path.expanduser("~"), ".workbuddy", "settings.json")
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -115,7 +122,7 @@ ROSTER = [
     ("Stop", ".", "references/scripts", "change_closedloop_guard.py", []),
     ("Stop", ".", "references/scripts", "design_family_guard.py", []),
     ("Stop", ".", "references/scripts", "feedback_detect.py", []),
-    ("Stop", ".", "references/scripts", "guard_heartbeat_check.py", []),
+    ("Stop", ".", "references/scripts", "guard_heartbeat_check.py", ["hook_cmd_path.py"]),
     ("Stop", ".", "references/scripts", "record_card_trigger.py", ["transcript_reader.py"]),
     # —— 对话标题自动命名（2026-10-03 补·脱敏后纳入·依赖 session_title_utils.py 同在脚本中心）——
     ("UserPromptSubmit", ".", "references/scripts", "session_title_namer.py",
@@ -125,7 +132,7 @@ ROSTER = [
     ("Stop", ".", "references/scripts", "triwich_closeout_guard.py", []),
     ("Stop", ".", "references/scripts", "vision_gate.py", []),
     ("Stop", ".", "references/scripts", "workbuddy_config_guard.py", []),
-    ("Stop", ".", "references/scripts", "workbuddy_inject_chain_guard.py", []),
+    ("Stop", ".", "references/scripts", "workbuddy_inject_chain_guard.py", ["hook_cmd_path.py"]),
     ("Stop", ".", "references/scripts", "workbuddy_skill_health_guard.py", ["skill_health_common.py"]),
 
     # —— 守卫族自动体检入口（2026-10-03 补·落 <MC>/数字分身/guards/）——
@@ -284,6 +291,7 @@ def deploy_digital_twin(mc, dry=False):
     base = os.path.join(PKG, "references", "digital-twin")
     dst_root = os.path.join(mc, "数字分身")
     n = 0
+    _ctx = _deploy_ctx(mc, dry)
     for sub, files in DT_SUITE.items():
         src_dir = os.path.join(base, sub)
         if not os.path.isdir(src_dir):
@@ -295,26 +303,67 @@ def deploy_digital_twin(mc, dry=False):
                 continue
             if not dry:
                 os.makedirs(os.path.join(dst_root, sub), exist_ok=True)
-            _copy(src, os.path.join(dst_root, sub, name), dry)
+            _guarded_copy(src, os.path.join(dst_root, sub, name), mc,
+                          os.path.join("数字分身", sub, name), dry, _ctx)
             n += 1
     if not dry:                      # 占位符替换（与脚本中心同惯例）
         for root, _dn, fs in os.walk(dst_root):
             for name in fs:
                 if name.endswith(TEXT_EXT):
                     _fill(os.path.join(root, name), mc)
+    _deploy_closeout(mc, _ctx, "twin", dry)
+    if not dry:
+        assert_no_ph_residue([x[1] for x in _ctx["landed"]], "数字分身/")
     # #6 判据源随包（2026-10-27）：TSL 协议骨架装机落位到与作者机同形的记忆蓝图目录，
     #   使 LEVEL_SRC 默认路径在用户机可读（三层防御第 1 层=默认落位；第 2 层 env 覆盖、
     #   第 3 层缺失显形已在守卫内）。⛔ 不覆盖用户已有同名件（防冲用户改过的副本）。
     try:
-        _skel = os.path.join(MC_PATH, "数字分身", "onboarding", "08-会话级L7验证清单-骨架模板.md")
-        _dst_dir = os.path.join(MC_PATH, "记忆蓝图", "04_系统文件设计", "数字分身设计哲学")
+        # P2-9（remediation 2026-12-12）：本腿改用函数参数 mc（原用全局 MC_PATH——沙箱/测试
+        #   直接调 deploy_digital_twin 时 NameError 被 try 吞=静默不落）+ dry-run 不落盘。
+        _skel = os.path.join(mc, "数字分身", "onboarding", "08-会话级L7验证清单-骨架模板.md")
+        _dst_dir = os.path.join(mc, "记忆蓝图", "04_系统文件设计", "数字分身设计哲学")
         _dst = os.path.join(_dst_dir, "08-会话级L7验证清单-骨架模板.md")
         if os.path.isfile(_skel):
-            os.makedirs(_dst_dir, exist_ok=True)
-            shutil.copy2(_skel, _dst)
-            print("  ✓ TSL 协议骨架落位: %s" % _dst_dir)
+            if dry:
+                print("  [dry-run] TSL 协议骨架拟落: %s" % _dst)
+            else:
+                os.makedirs(_dst_dir, exist_ok=True)
+                # V2.2.38 写侧保护原语收口：本处注释早已声明「⛔不覆盖用户已有同名件」，
+                # 但实现是无条件 copy2（声明与行为互斥·端机 G-02 同族）。改为缺才建。
+                if os.path.isfile(_dst):
+                    print("  ⏭️ TSL 协议骨架已在位·存量保留不覆盖: %s" % _dst_dir)
+                else:
+                    shutil.copy2(_skel, _dst)
+                    print("  ✓ TSL 协议骨架落位: %s" % _dst_dir)
     except Exception as _e:
         print("  !! TSL 协议骨架落位失败（不阻塞·判据源缺失会显形）: %s" % _e)
+    # #14 判据源随包（2026-12-12 WB端2.2.36反馈#14 根治）：变更回流映射表落位到与作者机
+    #   同形的 <MC>/记忆蓝图/04_系统文件设计/——change_reflux_guard 的"全表"指路行读这里，
+    #   旧包不分发该件 ⇒ 守卫指路行永不打印＝引用悬空但静默。⛔ 不覆盖用户已有同名件
+    #   （与上方 TSL 骨架腿同款写侧保护）；意外缺失由守卫提示行显式自报（双保险）。
+    try:
+        # P2-9（remediation 2026-12-12）：mc 参数 + dry-run 不落盘 + 拷贝后 _fill
+        #   （related: 行残留 [记忆共享中心] 字面=端机读到的指路地址错误·P1-1 附带）。
+        _crm_src = os.path.join(PKG, "references", "templates", "记忆蓝图",
+                                "04_系统文件设计", "变更回流映射表.md")
+        _crm_dir = os.path.join(mc, "记忆蓝图", "04_系统文件设计")
+        _crm_dst = os.path.join(_crm_dir, "变更回流映射表.md")
+        if os.path.isfile(_crm_src):
+            if dry:
+                print("  [dry-run] 变更回流映射表拟落: %s" % _crm_dst)
+            else:
+                os.makedirs(_crm_dir, exist_ok=True)
+                if os.path.isfile(_crm_dst):
+                    print("  ⏭️ 变更回流映射表已在位·存量保留不覆盖: %s" % _crm_dst)
+                else:
+                    shutil.copy2(_crm_src, _crm_dst)
+                    _fill(_crm_dst, mc)
+                    print("  ✓ 变更回流映射表落位: %s（#14 判据源随包·已 _fill·change_reflux_guard 全表指路真源）" % _crm_dst)
+        else:
+            print("  ⚠️ 包内缺 变更回流映射表.md（templates/记忆蓝图/04_系统文件设计/）——"
+                  "change_reflux_guard 将显式自报缺失（#14 断言位·发布包缺陷非端侧问题）")
+    except Exception as _e:
+        print("  !! 变更回流映射表落位失败（不阻塞·守卫缺失自报兜底）: %s" % _e)
     return n
 
 
@@ -437,6 +486,37 @@ def _distillation_center_skeleton():
     ) % (month_tag, body)
 
 
+def _shadow_skeleton():
+    """L5 潜意识层空骨架（V2.2.38·端机 G-01 根治·纳入既有「装机态运行落点自举」清单）。
+
+    病根：daily-buddy 机械睡眠闸明载必走 shadow_append.py，而该件首跑即 exit 3
+    （目标不存在 / 无锚点段）。安装器原先不装 潜意识层/，step7 又明文「SHADOW.md
+    直接从数据提取生成，不使用模板」，且全文不规定锚点段 ⇒ 全新装机与 step7 重构
+    两条路径都拒写，作者机因 SHADOW 是历史活文件恰好有该段而恒绿（作者机测不出）。
+    修法按本清单既有幂等律：缺才建空骨架、零条目、⛔不补造历史数据；
+    锚点段是 shadow_append 的写入契约，必须在此物理就位。
+    """
+    return (
+        "---\n"
+        "title: SHADOW\n"
+        "type: log\n"
+        "status: active\n"
+        "version: v4.2\n"
+        "date: %s\n"
+        "summary: 潜意识层·知行偏差追踪与对质记录\n"
+        "source: 潜意识层/SHADOW.md\n"
+        "---\n\n"
+        "# SHADOW — 潜意识层（L5）\n\n"
+        "> 装机空骨架·零条目。条目由 daily-buddy 复盘经 shadow_append.py 写入，⛔手工编辑。\n\n"
+        "## 🔍 知行偏差追踪（Q29）\n\n"
+        "（待首次复盘填入）\n\n"
+        "## 📌 对质偏好（Q30）\n\n"
+        "（待首次复盘填入）\n\n"
+        "## 📋 日报联动⚠️记录\n\n"
+        "## ✅ 已解决归档\n"
+    ) % datetime.date.today().isoformat()
+
+
 def bootstrap_runtime_state(mc, dry=False):
     """缺才建、有则绝不覆盖（存量机用户数据保护）。返回逐项落点清单供打印。"""
     dt_root = os.path.join(mc, "数字分身")
@@ -447,6 +527,8 @@ def bootstrap_runtime_state(mc, dry=False):
          _first_review_skeleton),
         (os.path.join(mc, "记忆蒸馏", "蒸馏中心.md"),
          _distillation_center_skeleton),
+        (os.path.join(mc, "潜意识层", "SHADOW.md"),
+         _shadow_skeleton),
     )
     report = []
     for path, gen in targets:
@@ -783,8 +865,18 @@ def _read_install_paths(mc):
     return out
 
 
+_FILL_PATHS_CACHE = {}
+
+
 def _fill(path, mc, dry=False):
-    """占位符替换：<记忆共享中心> → 实际绝对路径（仅文本类文件·R1 按扩展名转义适配）。"""
+    """占位符替换：<记忆共享中心> → 实际绝对路径（仅文本类文件·R1 按扩展名转义适配）。
+
+    2026-12-06 端机反馈 N-03 根治：原实现只换 [记忆共享中心]/[日志中心] 两枚，
+    [日记仓库]/[知识库]/[日记子目录]（及 {{DIARY_ROOT}}/{{KB_ROOT}}）在 hooks 与
+    脚本中心副本里原样落盘 ⇒ record_card_trigger 每轮 Stop 刷 path-error、触发台账
+    静默写不进（端用户实测）。修法＝替换体统一走技能面同一纯函数 _fill_text(paths=…)，
+    全程一个替换链、⛔不再两本账。幂等：已替换文本再跑无副作用。
+    """
     if not path.endswith(TEXT_EXT):
         return 0
     try:
@@ -792,19 +884,66 @@ def _fill(path, mc, dry=False):
             txt = f.read()
     except (OSError, UnicodeDecodeError):
         return 0
-    if PLACEHOLDER not in txt and LOG_CENTER_PLACEHOLDER not in txt:
+    _PHS = ("[日记仓库]", "[知识库]", "[日记子目录]", "{{DIARY_ROOT}}", "{{KB_ROOT}}")
+    if (PLACEHOLDER not in txt and LOG_CENTER_PLACEHOLDER not in txt
+            and not any(ph in txt for ph in _PHS)):
         return 0
     txt = txt.replace(TILDE_PREFIXED, PLACEHOLDER)  # 十一轮：畸形前缀归一化
     n = txt.count(PLACEHOLDER) + txt.count(LOG_CENTER_PLACEHOLDER)
     if not dry:
         ext = os.path.splitext(path)[1]
-        txt = txt.replace(PLACEHOLDER, _mc_for(ext, mc))
-        txt = txt.replace(LOG_CENTER_PLACEHOLDER, LOG_CENTER_PATH)
+        _paths = _FILL_PATHS_CACHE.get(mc)
+        if _paths is None:
+            try:
+                _paths = _read_install_paths(mc)
+            except Exception:
+                _paths = {}
+            _FILL_PATHS_CACHE[mc] = _paths
+        txt = _fill_text(txt, mc, ext, _paths)
         with open(path, "w", encoding="utf-8") as f:
             f.write(txt)
         if ext in (".py", ".json"):
             _FILL_REPORT.append(path)  # R2 门禁原料（仅语法可判面登记）
     return n
+
+
+def _ph_residue(path):
+    """本轮落地件残留占位符检查（2026-12-06 N-03 回归闸）。
+
+    .py 走 AST 只看字符串常量（注释里的占位符字样不算残留）；
+    .sh/.ps1 按行剥注释后扫。返回命中的占位符列表。
+    """
+    try:
+        src = open(path, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return []
+    phs = ("[日记仓库]", "[知识库]", "[日记子目录]", "{{DIARY_ROOT}}", "{{KB_ROOT}}")
+    if path.endswith(".py"):
+        try:
+            tree = ast.parse(src)
+        except SyntaxError:
+            return []
+        vals = [n.value for n in ast.walk(tree)
+                if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+        return [ph for ph in phs if any(ph in v for v in vals)]
+    if path.endswith((".sh", ".ps1")):
+        body = "\n".join(ln.split("#")[0] for ln in src.splitlines())
+        return [ph for ph in phs if ph in body]
+    return []
+
+
+def assert_no_ph_residue(landed, scope):
+    """落地件残留占位符显形（包缺陷·非用户问题；⛔不阻断安装，但 verify 面同判）。"""
+    bad = []
+    for item in landed:
+        p = item[1] if isinstance(item, (tuple, list)) and len(item) >= 2 else str(item)
+        hit = _ph_residue(p)
+        if hit:
+            bad.append("%s(%s)" % (os.path.basename(p), ",".join(hit)))
+    if bad:
+        print("⚠️ %s 占位符残留 %d 件（安装器替换链缺陷·请报发布方）: %s"
+              % (scope, len(bad), "; ".join(bad[:8])))
+    return bad
 
 
 def fill_syntax_guard():
@@ -833,9 +972,14 @@ def _copy(src, dst, dry=False):
     if dry:
         return not os.path.exists(dst)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
-    shutil.copy2(src, dst)
+    # 软链感知（V2.2.38·端机 G-03 兜底）：目的端是软链时 copy2 穿透写链接目标，
+    # Windows 上可抛 WinError 32 使装包中途崩。改为解析到真实落点再写，
+    # 链接形态本身保持不动（用户已软链化的拓扑不被安装器破坏）。
+    real = os.path.realpath(dst) if os.path.islink(dst) else dst
+    os.makedirs(os.path.dirname(real), exist_ok=True)
+    shutil.copy2(src, real)
     try:
-        os.chmod(dst, os.stat(dst).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        os.chmod(real, os.stat(real).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     except OSError:
         pass
     return True
@@ -854,6 +998,42 @@ def _sha8(path):
         return hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()[:8]
     except Exception:
         return "-"  # 注意：⛔在此吞 NameError 类编程错——改动本函数后必跑沙箱装实测（P12 自测逮过本病）
+
+
+def _pkg_side_fixed(rec, src):
+    """三态判据单源（2026-12-12 WB端反馈#7 根治·docs_patch 阶段 H）：
+    「包侧已修」= 包内件当前 sha8 ≠ 装时基线 pkg_sha8（作者已发新版）。
+    hooks 域（deploy_hooks）与脚本中心域（_guarded_copy）同一把尺·⛔两域各写一份判据。"""
+    if not rec:
+        return False
+    base_p = rec.get("pkg_sha8", "-")
+    return bool(base_p) and base_p != "-" and _sha8(src) != base_p
+
+
+def _write_sidecar(src, dst, mc, dry=False):
+    """态②落地：包侧已修但本机件被保护 ⇒ 包侧新版（占位符已填形态）写 `<dst>.pkg-new` sidecar。
+    v2.2.38 remediation P1-3：填充改用与部署链同一函数口径——_read_install_paths(mc) 传
+    `paths=`（[日记仓库]/[知识库]/[日记子目录]/{{DIARY_ROOT}}/{{KB_ROOT}} 全填·原版只填
+    [记忆共享中心]/[日志中心] 两枚 ⇒ 指引「改名回正位」会产出带字面占位符的坏件，N-03 同族复发）。
+    写后 `_ph_residue` 断言（.py/.json 字符串常量级·注释不误报）——残留即告警⛔静默。
+    ⛔静默覆盖、⛔永久阻断官方修复——用户可 diff 合并、或删除本机件+把 .pkg-new 改名回正位、
+    或直接删除本机件后重装（保护自然放行）。dry-run 不落盘只返回拟落路径。"""
+    side = dst + ".pkg-new"
+    if dry:
+        return side
+    try:
+        with open(src, "r", encoding="utf-8") as f:
+            _txt = _fill_text(f.read(), mc, ext=os.path.splitext(src)[1] or None,
+                              paths=_read_install_paths(mc))
+        with open(side, "w", encoding="utf-8") as f:
+            f.write(_txt)
+        _res = _ph_residue(side)
+        if _res:
+            print("⚠️ sidecar 占位符残留（%s）：复制后请手工补填——⛔按指引改名前先处理" % _res)
+        return side
+    except Exception as e:
+        print("⚠️ sidecar 写入失败（%s → %s）： %s" % (src, side, e))
+        return None
 
 
 def _hook_fingerprints_path():
@@ -946,6 +1126,62 @@ def report_hook_three_state():
         if names[k]:
             show = ", ".join(names[k][:8]) + ("…" if len(names[k]) > 8 else "")
             print("   · %s：%d 件：%s" % (lab, len(names[k]), show))
+
+
+def report_script_center_three_state(mc=None):
+    """脚本中心域三态呈报（v2.2.38 H·#7：判据单源 _pkg_side_fixed·账本分域声明）。
+    基线=deploy_fingerprints.json（脚本中心域落地件）——与 hooks 域 hook_fingerprints.json
+    分文件的原因=两域落点集不同；判据/呈报格式同一把尺（⛔两套判据）。--verify 只读。"""
+    _mc = mc or MC_PATH  # D3（verify_pkg）：接收 mc 参数（--verify 调用点在 main 赋值 MC_PATH 前）；直调无参回退全局
+    p = _deploy_fp_path(_mc)
+    if not os.path.isfile(p):
+        print("ℹ️ 脚本中心指纹基线不存在（旧装机）——下次安装自动生成")
+        return
+    try:
+        with open(p, encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        print("⚠️ 脚本中心指纹基线不可读（不阻断核验）")
+        return
+    same = mine = theirs = both = 0
+    _unreachable = []
+    names = {"mine": [], "theirs": [], "both": []}
+    for rel, rec in sorted(data.items()):
+        landing = os.path.join(_mc, rel)  # D3b（verify_pkg 09）：循环体同参化——--verify 分支在 main 赋值 MC_PATH 前调用，读未定义全局=NameError
+        # P2-3（remediation·夹具修正）：srcdir=完整目录（references/知识联邦引擎-min/scripts 等三段形）；
+        #   旧基线无 srcdir 回退 references/scripts；两者都探不到 → 「源路径不可达」显形（⛔静默按未变=漏报根因）
+        src_p = os.path.join(PKG, rec.get("srcdir", "references/scripts"), os.path.basename(rel))
+        if not os.path.isfile(src_p):
+            _fb = os.path.join(PKG, "references/scripts", os.path.basename(rel))
+            if os.path.isfile(_fb):
+                src_p = _fb
+        cur_l, cur_p = _sha8(landing), _sha8(src_p)
+        base_i, base_p = rec.get("installed_sha8", "-"), rec.get("pkg_sha8", "-")
+        if cur_l == "-" and base_i == "-":
+            continue
+        l_moved = cur_l != base_i
+        if cur_p == "-":
+            _unreachable.append(rel)  # P2-3 夹具实证：源路径探不到时静默按未变=漏报根因
+            p_moved = False
+        else:
+            p_moved = cur_p != base_p
+        if not l_moved and not p_moved:
+            same += 1
+        elif l_moved and p_moved:
+            both += 1; names["both"].append(rel)
+        elif l_moved:
+            mine += 1; names["mine"].append(rel)
+        else:
+            theirs += 1; names["theirs"].append(rel)
+    print("脚本中心内容三态（vs 装时基线·判据单源）：状态未变 %d ｜ 本机已改 %d ｜ 包侧更新可达 %d ｜ 双边已改 %d"
+          % (same, mine, theirs, both))
+    if _unreachable:
+        print("   ⚠️ %d 件包侧源路径不可达（按未变处理·⛔静默）：%s" % (len(_unreachable), ", ".join(_unreachable[:6])))
+    for k, lab in (("mine", "本机已改（重装⛔不覆盖·overlay 可固化）"),
+                   ("theirs", "包侧更新（重装即到达新版）"),
+                   ("both", "双边已改（.pkg-new sidecar 已落·须人判合并）")):
+        if names[k]:
+            print("   · %s：%d 件：%s" % (lab, len(names[k]), ", ".join(names[k][:8]) + ("…" if len(names[k]) > 8 else "")))
 
 
 def _sweep_ghost_mc(mc, home, dry=False):
@@ -1090,6 +1326,137 @@ def deploy_skills(mc, dry=False, only=None):
     return n_deploy, n_skip, len(losses)
 
 
+# ─────────────────────────────────────────────────────────────────────────
+# 写侧保护原语（V2.2.38·端机 G-02 根治）
+#   病根：保护机制按部署腿各自实现——deploy_skills 有备份+损失清单、deploy_hooks 有
+#   指纹三态、install_rule_files 有断章增量、_ledger_skeleton 有幂等律，唯独
+#   deploy_script_center 与 DT_SUITE devtools 走裸 _copy ⇒ 端侧补丁装一次丢一次，
+#   形成「修好→装包→回退」循环，且与 G-01 互相放大（修好的写入口被覆盖回旧锚点）。
+#   修法：抽公共原语，两条腿接上，⛔不新造第二套保护语义（与 deploy_hooks P12 同构）。
+#   三态：①盘上件 ≠ 装时基线 ⇒ 本机改过，跳过不覆盖（protected·显形呈报）
+#         ②盘上件 = 基线而包侧件已变 ⇒ 包侧更新，备份后覆盖（losses 留痕）
+#         ③无基线（首装/历史装机）⇒ 备份后落件并建档
+# ─────────────────────────────────────────────────────────────────────────
+def _deploy_fp_path(mc):
+    return os.path.join(mc, ".install", "deploy_fingerprints.json")
+
+
+def _load_deploy_fp(mc):
+    p = _deploy_fp_path(mc)
+    if os.path.isfile(p):
+        try:
+            with open(p, encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            print("⚠️ deploy_fingerprints.json 不可解析——本轮回退无基线行为"
+                  "（改件无跳过保护·仍备份+留痕）")
+    return {}
+
+
+def _deploy_ctx(mc, dry=False):
+    return {
+        "base": {} if dry else _load_deploy_fp(mc),
+        "protected": [], "losses": [], "landed": [], "written": set(), "sidecars": [],
+        "backup_root": os.path.join(mc, "记忆琥珀",
+                                    "升级前备份_" + datetime.datetime.now().strftime("%Y%m%d_%H%M%S")),
+    }
+
+
+def _guarded_copy(src, dst, mc, rel, dry, ctx):
+    """走保护原语的落件。返回 True=已落件（或 dry 拟落），False=本机改动被保护跳过。"""
+    # 本轮已写过的同一落点不再过保护判据：脚本中心由三个源目录平铺到同一 dst，
+    # 第二三次落件时盘上件是本轮自己刚写的（且尚未占位符替换），与上轮基线必然不等，
+    # 误判成「本机改动」会把包侧更新挡掉（自引入缺陷·隔离两遍装实测逮到）。
+    # 同源异内容另有 deploy_script_center 的 _PKG_CONFLICTS 闸负责，本处不重复判。
+    if rel in ctx["written"]:
+        if not dry:
+            _copy(src, dst, dry)
+        return True
+    cur = _sha8(dst) if os.path.isfile(dst) else None
+    rec = ctx["base"].get(rel)
+    if rec and cur and cur not in (rec.get("installed_sha8"), rec.get("pkg_sha8"), "-"):
+        if rel not in ctx["protected"]:      # 三源目录平铺同一落点·⛔重复计数
+            ctx["protected"].append(rel)
+        # v2.2.38 H（#7 态②·脚本中心域）：本机已改且包侧已修 ⇒ 落 .pkg-new sidecar（判据单源 _pkg_side_fixed）
+        if _pkg_side_fixed(rec, src) and not dry:
+            _sc = _write_sidecar(src, dst, mc, dry)
+            if _sc and rel not in ctx.setdefault("sidecars", []):
+                ctx["sidecars"].append((rel, _sc))
+        return False
+    if cur is not None:
+        pkg_now = _sha8(src)
+        if rec is None or rec.get("pkg_sha8") != pkg_now:
+            if rel not in ctx["losses"]:
+                ctx["losses"].append(rel)
+            if not dry:
+                bp = os.path.join(ctx["backup_root"], rel)
+                try:
+                    os.makedirs(os.path.dirname(bp), exist_ok=True)
+                    shutil.copy2(dst, bp)
+                except OSError:
+                    pass
+    if dry:
+        return True
+    _copy(src, dst, dry)
+    ctx["written"].add(rel)
+    # v2.2.38 remediation P2-3：landed 带 srcdir（包内源目录）——三态呈报/基线按记录源路径取
+    #   包侧 sha（旧实现只探 references/scripts/<basename> ⇒ KB 引擎-min 与 hooks/devtools
+    #   独有件的「包侧更新可达/双边已改」永不显形）
+    # P2-3 夹具修正：srcdir=完整目录（references/知识联邦引擎-min/scripts 三段形·两段截断会让
+    #   report 探不到包侧件静默按未变——夹具实证）
+    ctx["landed"].append((rel, dst, _sha8(src),
+                          os.path.dirname(os.path.relpath(src, PKG)).replace(os.sep, "/")))
+    return True
+
+
+def _deploy_closeout(mc, ctx, scope, dry=False):
+    """写指纹基线 + 损失/保护清单 + 终端显形。⛔静默覆盖是本原语要治的病。"""
+    if dry:
+        if ctx["protected"]:
+            print("  [dry-run] 🛡️ 本机改动将跳过 %d 件（%s）" % (
+                len(ctx["protected"]), ", ".join(ctx["protected"][:6])))
+        return
+    if ctx["landed"]:
+        data = _load_deploy_fp(mc)
+        for _landed in ctx["landed"]:
+            rel, dst, pkg_sha = _landed[0], _landed[1], _landed[2]
+            _srcdir = _landed[3] if len(_landed) > 3 else "references/scripts"  # P2-3：旧调用兼容
+            data[rel] = {"pkg_sha8": pkg_sha, "installed_sha8": _sha8(dst), "srcdir": _srcdir}
+        p = _deploy_fp_path(mc)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        tmp = p + ".tmp-deployfp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, p)
+    if ctx["protected"]:
+        print("  🛡️ 本机改动保护（%s）：%d 件未被包版覆盖：%s" % (
+            scope, len(ctx["protected"]),
+            ", ".join(ctx["protected"][:8]) + ("…" if len(ctx["protected"]) > 8 else "")))
+        print("     要收包侧新版：手工合并，或删除该件后重装即回包版。")
+    if ctx.get("sidecars"):
+        # v2.2.38 H（#7 态②收口）：双边已改（本机改动+包侧已修）的 sidecar 清单——可抽检三件套：路径/期望/实际 sha
+        print("  📎 双边已改 sidecar（包侧新版已落 .pkg-new·占位符已填）：%d 件" % len(ctx["sidecars"]))
+        for rel, side in ctx["sidecars"][:8]:
+            _dst = side[:-len(".pkg-new")]
+            print("     · %s\n       本机(现盘) sha8=%s ｜ 包侧新版 sha8=%s\n       合并：diff %s %s → 改本机件 → 删 .pkg-new；"
+                  "移除本机补丁：删 %s 后重装（保护放行·官方新版直达）" % (
+                rel, _sha8(_dst), _sha8(side), side, _dst, _dst))
+    if ctx["losses"]:
+        lp = os.path.join(mc, ".install", "upgrade-losses-%s.md" % scope)
+        os.makedirs(os.path.dirname(lp), exist_ok=True)
+        with open(lp, "w", encoding="utf-8") as f:
+            f.write("# 本次覆盖的已存在件（%s·写侧保护原语生成·⛔静默覆盖）\n\n"
+                    "备份去向：`%s`\n\n| 件 | 覆盖前 sha8 | 包内 sha8 |\n|:---|:---|:---|\n"
+                    % (scope, ctx["backup_root"]))
+            for rel in ctx["losses"]:
+                bp = os.path.join(ctx["backup_root"], rel)
+                f.write("| %s | %s | %s |\n" % (
+                    rel, _sha8(bp) if os.path.isfile(bp) else "-",
+                    _sha8(os.path.join(mc, rel))))
+        print("  ⚠️ [损失清单] %s：%d 件已存在件被包版覆盖（备份 %s）→ .install/upgrade-losses-%s.md"
+              % (scope, len(ctx["losses"]), ctx["backup_root"], scope))
+
+
 def deploy_script_center(mc, dry=False):
     """①生成脚本中心（用户拥有的完整脚本副本）。
 
@@ -1122,6 +1489,7 @@ def deploy_script_center(mc, dry=False):
     """
     dst_root = os.path.join(mc, "脚本中心")
     n = 0
+    _ctx = _deploy_ctx(mc, dry)
     # 🔴 2026-10-07 冲突显形化（皮叔「彻底根治」·病根＝平铺覆盖静默拿旧版）：
     #   三目录平铺到同一 dst_root ⇒ 同名文件**后复制者覆盖先复制者**，
     #   而遍历序 ≠ 内容新旧 ⇒ 端用户静默拿到滞后副本。
@@ -1154,7 +1522,8 @@ def deploy_script_center(mc, dry=False):
                     _conflicts.append((name, _seen[name][0], d))
             elif _norm is not None:
                 _seen[name] = (d, _norm)
-            _copy(src, os.path.join(dst_root, name), dry)
+            _guarded_copy(src, os.path.join(dst_root, name), mc,
+                          os.path.join("脚本中心", name), dry, _ctx)
             n += 1
     if _conflicts:
         # Fail-Loud：把「静默覆盖」变成「装包当场报错」——端用户负担＝装不上且看见原因，
@@ -1202,7 +1571,8 @@ def deploy_script_center(mc, dry=False):
             if not dry:
                 os.makedirs(tdir, exist_ok=True)
             for name in sorted(files):
-                _copy(os.path.join(root, name), os.path.join(tdir, name), dry)
+                _guarded_copy(os.path.join(root, name), os.path.join(tdir, name), mc,
+                              os.path.relpath(os.path.join(tdir, name), mc), dry, _ctx)
                 n += 1
         if not dry:
             for root, _dn, fs in os.walk(kb_dst):
@@ -1216,6 +1586,16 @@ def deploy_script_center(mc, dry=False):
                 p = os.path.join(root, name)
                 if name.endswith(TEXT_EXT):
                     _fill(p, mc)
+    _deploy_closeout(mc, _ctx, "scripts", dry)
+    if not dry:
+        assert_no_ph_residue([x[1] for x in _ctx["landed"]], "脚本中心/")
+    # #14 可选本地生成件声明（2026-12-12 WB端2.2.36反馈#14 第二项·隐私隔离裁定）：
+    #   data/kb_no_map.json（作者私人书目映射 191KB）⛔不随包分发——record_card_trigger
+    #   缺件时在有书名提及的轮次显式自报并降级（见该件 _warn_kbmap），此处装机时声明一次，
+    #   防端用户把「缺失自报」误读为安装缺陷（INSTALL.md「可选本地生成件」节同口径）。
+    if not dry:
+        print("  ℹ️ 可选本地生成件: <MC>/脚本中心/data/kb_no_map.json 未随包分发（私人数据隔离）——"
+              "书名归一需要时运行 python3 <MC>/脚本中心/kb_no_map.py 生成；缺失时 record_card_trigger 自报降级，非安装缺陷")
     return n
 
 
@@ -1395,6 +1775,14 @@ def _rule_items(text):
     return items
 
 
+_TTL_EXPIRY_RX = re.compile(r"(过期[:：]\s*)[^\]\n]*(?=\])")
+
+
+def _ttl_expiry_norm(text):
+    """把条目正文里的「过期: <日期/安装日+N>」统一换成「过期: <TTL>」，只用于比较、不落盘。"""
+    return _TTL_EXPIRY_RX.sub(r"\g<1><TTL>", text)
+
+
 def _tielu_precheck(cur_text, new_body):
     """缺陷①根治（2026-10-09·布洛陀2.1.0上游反馈）：铁律版无标记段时的号位/等价预检。
 
@@ -1406,9 +1794,12 @@ def _tielu_precheck(cur_text, new_body):
     除「任一侧无铁律结构(本判据不适用)」外，任何非全等价 ⇒ 不写、只显形
     （与 C7 报告不裁决哲学同构；上游新增条目的归属由主源侧裁决，⛔不自动追加到本机上界之后）。
     返回 (verdict, lines)：verdict ∈ SAFE / EQUIV / CONFLICT
+    ⚠️ 等价比较先归一 TTL「过期」字段：到期日是安装日推算出来的每机状态，不是条目内容。
+    不归一 ⇒ 早一次装机写入的历史文件与本次解析正文恒差几十条日期行，
+    「全等价」被误判成「号位冲突」，用户升级时收到一条本该静默的裁决请求（2026-12-01 V2.2.35 夹具 P8 实测）。
     """
-    cur_items = _rule_items(cur_text)
-    new_items = _rule_items(new_body)
+    cur_items = {k: _ttl_expiry_norm(v) for k, v in _rule_items(cur_text).items()}
+    new_items = {k: _ttl_expiry_norm(v) for k, v in _rule_items(new_body).items()}
     if not new_items or not cur_items:
         return "SAFE", []                      # 任一侧无铁律结构 ⇒ 交引擎常规路径
     norm2num = {}
@@ -1436,6 +1827,69 @@ def _tielu_precheck(cur_text, new_body):
     return "CONFLICT", lines
 
 
+_TTL_LAW_RX = re.compile(r"###\s+(铁律-\d{3})")
+_TTL_STAMP_RX = re.compile(r"过期[:：]\s*(?:安装日\+(\d+)d|(\d{4}-\d{2}-\d{2}))")
+
+
+def _ttl_stamp_map(text):
+    """按 (铁律号, 序位) 收集 TTL 日期，返回 {(law, i): (Nd, 绝对日期或 None)}。
+
+    设计哲学（2026-12-01 用户令「TTL 要通用」）：模板不再发作者侧绝对日期，
+    故模板里是 `安装日+90d`，用户机文件里是解析后的绝对日期，两形态都要认。
+    """
+    out, law, idx = {}, "", {}
+    for line in (text or "").splitlines():
+        mh = _TTL_LAW_RX.match(line)
+        if mh:
+            law = mh.group(1)
+            idx.setdefault(law, 0)
+            continue
+        for m in _TTL_STAMP_RX.finditer(line):
+            i = idx.get(law, 0)
+            idx[law] = i + 1
+            out[(law, i)] = (m.group(1), m.group(2))
+    return out
+
+
+def _ttl_base_resolve(text, base=None, old_text=None):
+    """把模板 TTL 基期落成绝对日期（v1·2026-12-01）。
+
+    - 首装：`过期: 安装日+90d` ⇒ 当天 + 90 天（基期＝安装日）。
+    - 升级：同一铁律同一序位在旧文件里已有绝对日期 ⇒ 沿用它，
+      ⛔不重置用户机的到期时钟（否则每次升级都把到期日推后，审计永远不到期）。
+    返回 (新文本, 新起算条数, 沿用条数)。
+    """
+    base = base or datetime.date.today()
+    old = _ttl_stamp_map(old_text) if old_text else {}
+    law = ""
+    idx = {}
+    stats = {"new": 0, "keep": 0}
+    out = []
+    for line in text.splitlines():
+        mh = _TTL_LAW_RX.match(line)
+        if mh:
+            law = mh.group(1)
+            idx.setdefault(law, 0)
+        if line.startswith("> TTL:"):
+            line = re.sub(r"写入：\d{4}-\d{2}-\d{2}", "写入：安装日", line)
+            line = re.sub(r"上次复审：\d{4}-\d{2}-\d{2}", "上次复审：安装日", line)
+            line = re.sub(r"过期：\d{4}-\d{2}-\d{2}", "过期：安装日+90d", line)
+
+        def _sub(m, _law=law):
+            i = idx.get(_law, 0)
+            idx[_law] = i + 1
+            kept = old.get((_law, i))
+            if kept and kept[1]:
+                stats["keep"] += 1
+                return "过期: %s" % kept[1]
+            nd = m.group(1) or "90"
+            stats["new"] += 1
+            return "过期: %s" % (base + datetime.timedelta(days=int(nd))).isoformat()
+
+        out.append(_TTL_STAMP_RX.sub(_sub, line))
+    return "\n".join(out) + ("\n" if text.endswith("\n") else ""), stats["new"], stats["keep"]
+
+
 def install_rule_files(mc, dry=False):
     """把三层规则文件装到 <MC>/记忆规则/（**断章增量**·⛔ 不覆盖用户改动）。
 
@@ -1454,13 +1908,22 @@ def install_rule_files(mc, dry=False):
             continue
         if not dry:
             os.makedirs(dst_dir, exist_ok=True)
-        with open(src, "r", encoding="utf-8") as f:
-            body = _fill_text(f.read(), mc)
         dst = os.path.join(dst_dir, name)
         sid = _rule_sid(name)
         # 模板原文同样过一遍占位符替换，否则冲突判定会误报（用户文件是替换后的）
         with open(src, "r", encoding="utf-8") as f:
-            tpl = _fill_text(f.read(), mc)
+            _tpl_raw = _fill_text(f.read(), mc)
+        _old_txt = None
+        if os.path.isfile(dst):
+            try:
+                with open(dst, "r", encoding="utf-8", errors="replace") as _of:
+                    _old_txt = _of.read()
+            except Exception:
+                _old_txt = None
+        # TTL 基期通用化（2026-12-01）：模板发相对基期，落位时按安装日算；
+        # 升级沿用你机已有日期，⛔不重置到期时钟。
+        body, _ttl_new, _ttl_keep = _ttl_base_resolve(_tpl_raw, old_text=_old_txt)
+        tpl = body
         # ── 版本号参与判定说明（2026-10-03·你判据「和用户现有版本号不一致就是有差异」）
         #   ⚠️ **版本号只作说明·⛔ 不作跳过条件**——首版曾写成"版本一致即跳过"，
         #      实测抓到回归：用户在段内改了内容但版本号没变时，预筛直接 UNCHANGED
@@ -1521,6 +1984,150 @@ def install_rule_files(mc, dry=False):
     return done
 
 
+def _hook_signature_reconcile(verbose=True):
+    """#13 函数签名对账（v2.2.38·docs_patch 阶段·WB端反馈#13 根治）。
+
+    病根（端侧实证）：安装器投递的 hook_protocol.py 落后于包内同源件 2.4KB——缺 is_hook_alert
+    函数，注入器 v1.52 首跑 AttributeError 全轮降级（幸有 fail-loud·否则静默）。旧判据只看
+    文件大小/存在性，抓不到「同源件函数签名落后」。本对账用 AST 抽函数名集合：
+      期望集 = 包内同源件（references/hooks/hook_protocol.py·投影真源）
+      实测集 = 已落 <HOOKS_ROOT>/hook_protocol.py
+      缺任一函数 ⇒ ❌ + 打印（路径/实际 sha8/缺函数名/期望来源）——安装件不匹配任何已知
+      包版本时，唯一诊断=删件重装（写侧保护放行·官方新版直达）。
+    返回 (ok, 摘要行)——ok=False 时摘要行进部署后自检 bad（⛔静默）。"""
+    import ast as _ast
+    src_p = os.path.join(PKG, "references", "hooks", "hook_protocol.py")
+    dst_p = os.path.join(HOOKS_ROOT, "hook_protocol.py")
+
+    def _defs(p):
+        try:
+            t = _ast.parse(open(p, encoding="utf-8", errors="replace").read())
+        except Exception as e:
+            return None, "%s: %s" % (type(e).__name__, str(e)[:60])
+        return {n.name for n in _ast.walk(t)
+                if isinstance(n, (_ast.FunctionDef, _ast.AsyncFunctionDef))}, ""
+
+    expect, err1 = _defs(src_p)
+    if expect is None:
+        if verbose:
+            print("⚠️ hook_protocol 签名对账：包内同源件不可解析（%s）——本轮未判·⛔不当作已通过" % err1)
+        return True, ""
+    got, err2 = _defs(dst_p) if os.path.isfile(dst_p) else (set(), "")
+    if got is None:
+        if verbose:
+            print("❌ hook_protocol 签名对账：已落件非合法 Python（%s sha8=%s）——%s" % (dst_p, _sha8(dst_p), err2))
+        return False, "hook_protocol.py（已落件解析失败）"
+    missing = sorted(expect - got)
+    if not missing:
+        if verbose:
+            print("✅ hook_protocol 签名对账：已落件 %d 函数 ⊇ 包内同源件期望集（同源 sha8=%s）" % (len(got), _sha8(src_p)))
+        return True, ""
+    # v2.2.38 remediation P2-10：已知版本归因三分支（装时基线 hook_fingerprints.json）
+    #   旧版（本机未改·基线 installed==盘上且基线 pkg==包侧·基线 pkg_sha8 ≠ 包侧当前）→「修复版发布前旧件·删件重装」
+    #   本机已改（盘上 ≠ 基线 installed）→「本机自改缺函数·⛔勿删件（丢改动）——diff 合并或 .pkg-new sidecar」
+    #   未知（无基线）→「无装时基线·按旧件处理建议核对」
+    _fp = _hook_fingerprints_path()
+    _rec = None
+    try:
+        _base = json.load(open(_fp, encoding="utf-8")) if os.path.isfile(_fp) else {}
+        for _k, _v in _base.items():
+            if os.path.basename(_k) == "hook_protocol.py":
+                _rec = _v
+                break
+    except Exception:
+        pass
+    _cur_sha = _sha8(dst_p)
+    _base_i = (_rec or {}).get("installed_sha8", "-")
+    _base_p = (_rec or {}).get("pkg_sha8", "-")
+    _pkg_now = _sha8(src_p)
+    if _rec and _cur_sha == _base_i and _base_p != _pkg_now:
+        _branch = ("装时旧版（本机未改·基线件 sha8=%s ≠ 包侧当前 %s）——修复版发布前旧件；"
+                   "修复=删除该件后重装（写侧保护放行·官方新版直达），⛔手改补函数" % (_base_i, _pkg_now))
+    elif _rec and _cur_sha != _base_i:
+        _branch = ("本机自改件（盘上 sha8=%s ≠ 装时基线 %s）——⛔勿直接删件（丢你的改动）；"
+                   "diff 合并缺函数进本机件，或等 .pkg-new sidecar 对照" % (_cur_sha, _base_i))
+    else:
+        _branch = "无装时基线（%s）——按旧件处理：核对来源后删件重装或手工对齐" % ("基线无此件" if _rec else "基线缺失")
+    if verbose:
+        print("❌ hook_protocol 签名对账：已落件缺 %d 函数 [%s]" % (len(missing), ", ".join(missing[:8])))
+        print("   已落件：%s（sha8=%s·%sB）" % (dst_p, _cur_sha,
+              os.path.getsize(dst_p) if os.path.isfile(dst_p) else 0))
+        print("   期望来源：包内同源件（sha8=%s·%d 函数）｜归因：%s" % (_sha8(src_p), len(expect), _branch))
+    return False, "hook_protocol.py（缺 %d 函数：%s）" % (len(missing), ", ".join(missing[:4]))
+
+
+OVERLAY_REL = os.path.join("doenglingz", "overlay")  # 用户补丁位（v2.2.38 H·#7）：<配置根>/doenglingz/overlay/
+
+
+def deploy_overlay(mc, hooks_root, dry=False):
+    """用户 overlay/补丁位应用腿（v2.2.38 H·WB端反馈#7 根治·单一优先级）。
+
+    设计裁定（愿景四方向自决·代价见证据文件 03）：
+      - overlay 位 = `<配置根>/doenglingz/overlay/`——与 hooks_disabled.json（用户级停用清单）
+        同根 = 端差异配置单一家园；在升级覆盖域之外 ⇒ **overlay 永不被升级覆盖**。
+      - 两个挂载段（显式声明·不猜）：`overlay/MC/<相对落点>` → `<MC>/<相对落点>`；
+        `overlay/hooks/<相对落点>` → 本端 hooks 落点/<相对落点>。
+      - 应用 = 逐件 copy2 覆盖到落点（用户明确意图·⛔不走写侧保护判据），但覆盖前把盘上现态
+        备份到 `<MC>/记忆琥珀/overlay替换前备份_<ts>/`（铁律-005·可回退）。
+      - 挂载段外/无落点根的条目 → 显形忽略（⛔静默吞）。
+      - 应用发生在全部 deploy 腿之后（包内件先落、overlay 后覆盖）·幂等（重装重应用）。
+    返回 (applied, skipped) 计数。"""
+    # v2.2.38 remediation P1-2：overlay 位解析改「cfg 根优先 → MC 回退」——
+    #   文档/播报写的是 <配置根>/doenglingz/overlay/（WB 配置根=~/.workbuddy），旧实现默认
+    #   只读 <MC>/doenglingz/overlay ⇒ 按文档放置的补丁在默认安装流静默 0 应用（评审 P1-2）。
+    #   _CFG_ROOT_ABS=main() 按 --platform/--cfg-root 实算的端配置根；DOENGLINGZ_CONFIG_DIR
+    #   env 与 MC 形态保留为兼容回退（已有 MC 形态用户不破坏）。
+    cands = []
+    if _CFG_ROOT_ABS:
+        cands.append(os.path.join(_CFG_ROOT_ABS, OVERLAY_REL))
+    _cfg = os.environ.get("DOENGLINGZ_CONFIG_DIR")
+    if _cfg:
+        cands.append(os.path.join(os.path.expanduser(_cfg), "doenglingz", "overlay"))
+    cands.append(os.path.join(mc, OVERLAY_REL))
+    ov_root = next((c for c in cands if os.path.isdir(c)), None)
+    if not ov_root:
+        return 0, 0
+    import time as _t
+    backup_root = os.path.join(mc, "记忆琥珀",
+                               "overlay替换前备份_" + _t.strftime("%Y%m%d_%H%M%S"))
+    mounts = {"MC": mc, "hooks": hooks_root}
+    applied = skipped = 0
+    shown = []
+    for dirpath, _dn, files in os.walk(ov_root):
+        for fn in files:
+            src = os.path.join(dirpath, fn)
+            rel = os.path.relpath(src, ov_root).replace("\\", "/")
+            seg = rel.split("/", 1)[0]
+            rest = rel.split("/", 1)[1] if "/" in rel else None
+            if seg not in mounts or not rest:
+                skipped += 1
+                if len(shown) < 8:
+                    shown.append(rel)
+                continue
+            dst = os.path.join(mounts[seg], *rest.split("/"))
+            if not os.path.isfile(dst):
+                skipped += 1          # overlay 只覆盖既有官方落点——新文件请走正规渠道（防误挂全量灌入）
+                if len(shown) < 8:
+                    shown.append(rel + "（落点不存在·忽略）")
+                continue
+            if not dry:
+                bp = os.path.join(backup_root, rest)
+                os.makedirs(os.path.dirname(bp), exist_ok=True)
+                shutil.copy2(dst, bp)
+                shutil.copy2(src, dst)
+            applied += 1
+            if len(shown) < 8:
+                shown.append(rel)
+    tag = "[dry-run] " if dry else ""
+    print("%s🧩 用户 overlay 应用：%d 件替换 / %d 件跳过（位=<配置根>/doenglingz/overlay/·挂载段 MC|hooks）" % (tag, applied, skipped))
+    if shown:
+        print("   " + "; ".join(shown))
+    if applied and not dry:
+        print("   覆盖前现态备份：%s（铁律-005 可回退）" % backup_root)
+        print("   移除 overlay 文件后重装 = 回包内官方件（overlay 只在安装时应用·平时不被触碰）")
+    return applied, skipped
+
+
 def deploy_hooks(dry=False):
     """②部署钩子副本：ROSTER 表驱动（主件 + 同目录依赖）。
     P12 根治（作者 2026-10-19 指令·愿景最优解）：覆盖腿写侧保护——
@@ -1542,6 +2149,9 @@ def deploy_hooks(dry=False):
             print("⚠️ hook_fingerprints.json 存在但不可解析(%s)——本轮回退无基线行为（全量落件·改件无保护），坏基线已存证 %s.bad（F2）" % (e, fp))
             base = {}
     landed = []  # (rel, srcdir)：全量落地件（主件+依赖），供指纹基线建档
+    landed_paths = []  # 2026-12-06 N-03 回归闸：本轮实际落盘路径（占位符残留检查用）
+    _disabled_set = _disabled_hooks()
+    disabled_skipped = []
     for ev, loc, srcdir, main, deps in ROSTER:
         dst_dir = HOOKS_ROOT if loc == "." else os.path.join(HOOKS_ROOT, loc)
         for fname in [main] + list(deps):
@@ -1550,25 +2160,68 @@ def deploy_hooks(dry=False):
                 missing.append("%s/%s" % (srcdir, fname))
                 continue
             rel = "%s/%s" % (loc, fname) if loc != "." else fname
+            # 2026-12-06 Q-13（B4）：用户停用清单命中主件 ⇒ 跳过落件与注册（依赖照装·见 helper docstring）。
+            if fname == main and (fname in _disabled_set or rel in _disabled_set):
+                disabled_skipped.append(rel)
+                continue
             dst = os.path.join(dst_dir, fname)
             rec = base.get(rel) if base else None
             if rec and os.path.isfile(dst) and not dry:
                 cur = _sha8(dst)
                 if cur not in (rec.get("installed_sha8"), rec.get("pkg_sha8"), "-"):
-                    protected.append(rel)
+                    # 2026-12-06 端机反馈 N-08 通道（批 B5）：保护分两态显形——
+                    #   包侧件哈希 ≠ 装机时基线 ⇒ 作者已发新版（建议合并）；
+                    #   相等 ⇒ 包侧未动，只是保护本机改动。⛔不静默只列名字。
+                    _pkg_fixed = _pkg_side_fixed(rec, src)  # v2.2.38 H：三态判据单源（原内联同语义）
+                    protected.append((rel, _pkg_fixed))
+                    if _pkg_fixed and not dry:
+                        # v2.2.38 H（#7 态②）：本机已改且包侧已修 ⇒ 落 .pkg-new sidecar（占位符已填形态）
+                        # + 打印可执行合并/移除指引——⛔静默覆盖、⛔永久阻断官方修复。
+                        _sc = _write_sidecar(src, dst, MC_PATH, dry)
+                        if _sc:
+                            print("   📎 sidecar 已落：%s（包侧新版·占位符已填）——diff 合并后删除本文件；"
+                                  "或删除本机件并把 .pkg-new 改名回正位；或删除本机件重装（保护放行）" % _sc)
                     continue  # 本机已改：保护不覆写，且⛔进本轮基线重写清单（F1：否则盘上改后哈希污染参照系，二次重装失去保护+三态谎报"未变"）
             _copy(src, dst, dry)
             if not dry:
                 _fill(os.path.join(dst_dir, fname), MC_PATH)
+                landed_paths.append(dst)
             landed.append((rel, srcdir))
         deployed.append((ev, "%s/%s" % (loc, main) if loc != "." else main, srcdir, main))
     global _LANDED_INDEX
     _LANDED_INDEX = landed
     if protected:
-        print("🛡️ 本机改动保护（P12 写侧根治）：%d 件未被包版覆盖：%s" % (
-            len(protected), ", ".join(protected[:8]) + ("…" if len(protected) > 8 else "")))
-        print("   要收包侧新版：手工合并，或删除该件后重装即回包版；差异明细见 --verify 三态呈报。")
+        _pf = [r for r, fixed in protected if fixed]
+        _po = [r for r, fixed in protected if not fixed]
+        print("🛡️ 本机改动保护（P12 写侧根治）：%d 件未被包版覆盖" % len(protected))
+        if _pf:
+            print("   🔼 包侧已发新版（建议合并；或删除该件后重装即回包版）：")
+            print("      " + ", ".join(_pf[:8]) + ("…" if len(_pf) > 8 else ""))
+        if _po:
+            print("   ↔ 包侧未变（仅保护本机改动）：%s" % (
+                ", ".join(_po[:8]) + ("…" if len(_po) > 8 else "")))
+        print("   差异明细见 --verify 三态呈报。")
+    if disabled_skipped:
+        print("⏸ 用户停用清单（<配置根>/doenglingz/hooks_disabled.json）跳过 %d 个钩子：%s"
+              % (len(disabled_skipped), ", ".join(disabled_skipped[:8])))
+    if not dry:
+        assert_no_ph_residue(landed_paths, "hooks/")
     return deployed, missing
+
+
+def _disabled_hooks():
+    """用户级钩子停用清单（2026-12-06 端机反馈 Q-13·批 B4）。
+
+    病根：register_hooks 按 basename 补齐缺失钩子 ⇒ 用户手工摘掉的钩子每次升级被装回。
+    形态：`<配置根>/doenglingz/hooks_disabled.json` = {"disabled": ["文件名或 hooks/相对路径", ...]}
+    fail-open：清单缺失/损坏 ⇒ 空集（⛔坏清单不得挡安装）。只允许停主件，依赖照装（否则 import 断）。
+    """
+    p = os.path.join(_CFG_ROOT_ABS, "doenglingz", "hooks_disabled.json")
+    try:
+        d = json.load(open(p, encoding="utf-8")).get("disabled") or []
+        return {str(x).strip() for x in d if str(x).strip()}
+    except (OSError, ValueError, AttributeError):
+        return set()
 
 
 def _pyexe_nt():
@@ -1604,11 +2257,57 @@ def _interp_for(subpath):
     return "bash"
 
 
+def _cap_get(key, default=None):
+    """当前端 capability 声明的统一读取入口（工单件① 数据化·2026-12-01）。
+
+    main() 的 --platform 分支会预置 `_CAP`；但安装器也被夹具/verify/联动工具按模块函数直接调用，
+    那时 `_CAP` 还是空——若判据只读全局，声明就变成"看谁调用才生效"。缺失时按 _PLATFORM_ID
+    就地装载，保证同一份 capability 声明在任何入口下读到的结果一致（夹具 Q09a/Q09b 实测过）。
+    """
+    global _CAP
+    if not _CAP:
+        _p = os.path.join(PKG, "adapters", _PLATFORM_ID, "capability.yaml")
+        if os.path.isfile(_p):
+            try:
+                _CAP = load_capability(_p) or {}
+            except Exception:
+                _CAP = {}
+    _v = _CAP.get(key)
+    return default if _v is None else _v
+
+
+def _wire_expand(v):
+    """声明值占位展开：{cfg_root}/{mc}/{pkg}/{platform}——⛔在 YAML 写死任何机器的绝对路径。"""
+    return (str(v).replace("{cfg_root}", _CFG_ROOT_ABS)
+            .replace("{mc}", globals().get("MC_PATH", ""))
+            .replace("{pkg}", globals().get("PKG", ""))
+            .replace("{platform}", _PLATFORM_ID))
+
+
+def _apply_hook_wiring(cmd, wire):
+    """把 capability 声明的 env/args 拼进注册命令串。
+
+    `env_prefix: env` 保留历史字节形态（`env K=V cmd` vs 直接 `K=V cmd`），⛔为统一风格
+    改动已装机用户的命令串——等价基线（hook_command_equiv.py）要求逐字节不变。
+    """
+    kv = ["%s=%s" % (k, _wire_expand(val)) for k, val in (wire.get("env") or {}).items()]
+    head = (("env " if wire.get("env_prefix") else "") + " ".join(kv) + " ") if kv else ""
+    tail = "".join(" " + _wire_expand(x) for x in (wire.get("args") or []))
+    return head + cmd + tail
+
+
 def _hook_command(subpath):
     """构造 settings.json 里要写的命令行（按平台 × 按脚本类型双维分派）。"""
     p = os.path.join(HOOKS_ROOT, subpath).replace("\\", "/")
     interp = _interp_for(subpath)
     if os.name == "nt":
+        # N13 显形（2026-12-01·工单件① 续条）：端声明的 hook_command_wiring 目前只在 POSIX
+        #   侧接线，Windows 分支沿用历史命令串（未经真机 CI 证据前⛔擅自扩面＝拿装机行为赌博）。
+        #   静默丢失比延迟接线更坏，故当场点名报一次。
+        _bn = os.path.basename(subpath)
+        if (_cap_get("hook_command_wiring") or {}).get(_bn) and _bn not in _NT_WIRING_WARNED:
+            _NT_WIRING_WARNED.add(_bn)
+            print("⚠️ [端声明未接线] %s 的 hook_command_wiring 在 Windows 侧尚未消费（见 12-01 卡 N13）" % _bn)
         rp = os.path.join(_CFG_ROOT_ABS, "doenglingz", "runtime_paths.json").replace("\\", "/")
         ext = subpath.rsplit(".", 1)[-1].lower() if "." in subpath else ""
         if ext == "py":
@@ -1628,40 +2327,14 @@ def _hook_command(subpath):
                     % (q(rp), q(p)))
         return '%s "%s"' % (interp, p)
     cmd = "%s %s" % (interp, p)
-    # 2026-11-29：Qoder CN 的 UserPromptSubmit 只注册聚合器一条。
-    # provider 文件仍由 ROSTER/extra_hooks 部署，注册面不再逐件直挂。
-    if _PLATFORM_ID == "qodercn" and os.path.basename(subpath) == "ups_aggregator.py":
-        mc = globals().get("MC_PATH", "")
-        cmd = ("env MEMORY_CENTER=%s DOENGLINGZ_CONFIG_DIR=%s WORKBUDDY_CONFIG_DIR=%s %s"
-               " UserPromptSubmit --profile qodercn --hook-protocol=json"
-               % (mc, _CFG_ROOT_ABS, _CFG_ROOT_ABS, cmd))
-        return cmd
-    # 2026-11-29：Stop 单一聚合入口。显式传本端 registry/ledger/state，
-    # 使 --cfg-root 隔离装与真实安装使用同一套落点，不依赖默认 HOME 推断。
-    if _PLATFORM_ID == "qodercn" and os.path.basename(subpath) == "stop_hook_aggregator.py":
-        mc = globals().get("MC_PATH", "")
-        cfg = _CFG_ROOT_ABS
-        cmd = ("env MEMORY_CENTER=%s DOENGLINGZ_CONFIG_DIR=%s WORKBUDDY_CONFIG_DIR=%s %s"
-               " --registry %s --ledger %s --state %s"
-               % (mc, cfg, cfg, cmd,
-                  os.path.join(cfg, "stop_hooks_registry.json"),
-                  os.path.join(cfg, "stop_hook_ledger.jsonl"),
-                  os.path.join(cfg, "stop_hook_state.json")))
-        return cmd
-    # 2026-11-29：Qoder CN TSL 三件显式绑定本端配置根与判据源，避免默认回 .workbuddy。
-    if _PLATFORM_ID == "qodercn" and os.path.basename(subpath) in (
-            "tsl_tree_hook.py", "tsl_closeout_guard.py"):
-        mc = globals().get("MC_PATH", "")
-        cmd = ("DOENGLINGZ_CONFIG_DIR=%s WORKBUDDY_CONFIG_DIR=%s TSL_CONFIG_ROOT=%s %s"
-               % (_CFG_ROOT_ABS, _CFG_ROOT_ABS, _CFG_ROOT_ABS, cmd))
-        return cmd
-    if _PLATFORM_ID == "qodercn" and os.path.basename(subpath) == "doenglingz_level_declare_guard.py":
-        mc = globals().get("MC_PATH", "")
-        lvl = os.path.join(mc, "记忆蓝图", "04_系统文件设计", "数字分身设计哲学",
-                           "08-会话级L7验证清单.md")
-        cmd = ("DOENGLINGZ_CONFIG_DIR=%s WORKBUDDY_CONFIG_DIR=%s DOENGLINGZ_LEVEL_SRC=%s %s"
-               % (_CFG_ROOT_ABS, _CFG_ROOT_ABS, lvl, cmd))
-        return cmd
+    # 工单件① 根治（2026-12-01·Qoder Desktop）：端专属注册 env/args 改由 capability 声明驱动。
+    #   原四处 `if _PLATFORM_ID == "qodercn" and basename == …`（ups 聚合器 / stop 聚合器 /
+    #   TSL 两件 / 等级申报件）已数据化进 adapters/qodercn/capability.yaml，
+    #   新端接入只写 YAML、⛔不再改安装器。等价证明＝开发工具/buluotuo-release-sync/
+    #   hook_command_equiv.py 基线（13 端 × posix/nt × 1198 条命令串逐字节一致）。
+    _wire = (_cap_get("hook_command_wiring") or {}).get(os.path.basename(subpath))
+    if _wire:
+        return _apply_hook_wiring(cmd, _wire)
     # v2.0.1 多端（2026-09-30 L3审计根治）：非WB端注册分身运行时钩子时注入配置根 env——
     # 缺省回 ~/.workbuddy=state/采样台账落点错位；DOENGLINGZ_CONFIG_DIR 由本命令显式给定。
     if _PLATFORM_ID not in ("", "workbuddy") and os.path.basename(subpath).startswith(("doenglingz_", "twin_")):
@@ -1717,19 +2390,25 @@ def write_guard_baseline(deployed, dry=False):
 
 
 def _write_stop_registry(deployed, dry=False):
-    """Qoder CN Stop provider 名册：从部署清单派生，升级时合并既有 provider。
+    """声明了聚合 Stop 入口（`aggregated_hook_entries` 带 registry 的那条）的端：
+    Stop provider 名册从部署清单派生，升级时合并既有 provider。
 
+    工单件① 数据化（2026-12-01）：启用与聚合入口件名都读同一份 capability 声明
+    （⛔另立 `stop_provider_registry` 键造第二本账，⛔写死端名/件名）。
     只写新用户可执行的通用路径，不复制作者机 registry；既有注册项若不在本轮部署集，
-    按原样保留，避免升级静默抹掉作者/用户自定义 provider。TSL 三件强制同步执行。
+    按原样保留，避免升级静默抹掉作者/用户自定义 provider。
     """
-    if _PLATFORM_ID != "qodercn" or not any(
-            ev == "Stop" and main == "stop_hook_aggregator.py"
+    _stop_spec = next((s for s in (_cap_get("aggregated_hook_entries") or [])
+                       if isinstance(s, dict) and s.get("registry")), None)
+    _agg = str((_stop_spec or {}).get("aggregator") or "")
+    if not _agg or not any(
+            ev == "Stop" and main == _agg
             for ev, _sub, _sd, main in deployed):
         return False
     entries = []
     deployed_mains = set()
     for ev, sub, _sd, main in deployed:
-        if ev != "Stop" or main == "stop_hook_aggregator.py":
+        if ev != "Stop" or main == _agg:
             continue
         deployed_mains.add(main)
         entries.append({
@@ -1868,34 +2547,68 @@ def register_hooks(deployed, dry=False):
             hooks[ev] = kept_groups
         if stale_pruned:
             print("🧹 旧版知识引擎残留 Hook 已清理：%d 条（原 settings 自动备份）" % stale_pruned)
-    # Qoder CN：UPS/Stop 单一聚合入口。仅当聚合器确实在部署清单时才收敛；
-    # 缺聚合器则保持原样并让 verify 报缺，⛔不能把整事件静默删空。
-    if _PLATFORM_ID == "qodercn" and any(
-            ev == "UserPromptSubmit" and main == "ups_aggregator.py"
-            for ev, _sub, _sd, main in deployed):
-        deployed = [row for row in deployed
-                    if row[0] != "UserPromptSubmit" or row[3] == "ups_aggregator.py"]
-    if _PLATFORM_ID == "qodercn" and any(
-            ev == "Stop" and main == "stop_hook_aggregator.py"
-            for ev, _sub, _sd, main in deployed):
-        _write_stop_registry(deployed, dry)
-        # 升级用户旧的 Stop 直挂条目也收敛，保证注册面最终只有聚合器一条；
-        # 已正确挂载时保留原条目，确保重复安装幂等。
-        _stop_before = sum(len(g.get("hooks") or []) for g in (hooks.get("Stop") or [])
-                           if isinstance(g, dict))
-        _kept_stop = []
-        for _grp in (hooks.get("Stop") or []):
-            if not isinstance(_grp, dict):
-                continue
-            _hs = [h for h in (_grp.get("hooks") or [])
-                   if isinstance(h, dict) and "stop_hook_aggregator.py" in h.get("command", "")]
-            if _hs:
-                _kept_stop.append(dict(_grp, hooks=_hs[:1]))
-                break
-        hooks["Stop"] = _kept_stop
-        stop_pruned = _stop_before != len(_kept_stop)
-        deployed = [row for row in deployed
-                    if row[0] != "Stop" or row[3] == "stop_hook_aggregator.py"]
+    # 单一聚合入口（工单件① 数据化·2026-12-01）：原 `if _PLATFORM_ID == "qodercn"` 特判改为
+    #   读 capability.aggregated_hook_entries；只清理包内已知 provider 的旧直挂，
+    #   用户自造 Hook 必须保留；缺聚合器时保持原样并让 verify 报缺。
+    _agg_specs = [s for s in (_cap_get("aggregated_hook_entries") or [])
+                  if isinstance(s, dict)]
+    _managed_scripts = set()
+    if _agg_specs:
+        _managed_scripts.update(os.path.basename(row[3]) for row in ROSTER)
+        if os.path.isfile(os.path.join(PKG, "adapters", _PLATFORM_ID, "capability.yaml")):
+            for _row in (_CAP.get("extra_hooks") or []):
+                if isinstance(_row, (list, tuple)) and len(_row) >= 4:
+                    _managed_scripts.add(os.path.basename(str(_row[3])))
+            for _item in ((_CAP.get("hooks_surface") or {}).get("delivered") or []):
+                if isinstance(_item, dict) and _item.get("script"):
+                    _managed_scripts.add(os.path.basename(str(_item["script"])))
+        # 聚合入口自身不算 provider（原硬编码 {"ups_aggregator.py","stop_hook_aggregator.py"}）
+        _managed_scripts.difference_update(
+            str(s.get("aggregator") or "") for s in _agg_specs)
+
+        def _prune_aggregated_groups(groups, aggregator):
+            kept, agg_seen = [], False
+            for grp in groups or []:
+                if not isinstance(grp, dict):
+                    kept.append(grp)
+                    continue
+                hs = []
+                for h in grp.get("hooks") or []:
+                    if not isinstance(h, dict):
+                        hs.append(h)
+                        continue
+                    cmd = str(h.get("command") or "")
+                    if aggregator in cmd:
+                        if not agg_seen:
+                            hs.append(h); agg_seen = True
+                    elif not any(name in cmd for name in _managed_scripts):
+                        hs.append(h)
+                if hs:
+                    kept.append(dict(grp, hooks=hs))
+            return kept
+
+        # 事件×聚合件 从声明取：registry 字段非空 = 该事件走 provider 名册（Stop 形态），
+        #   否则只收拢聚合入口（UPS 形态）。控制流与原 qodercn 特判逐支对应，⛔不改顺序。
+        _ups_ag = next((str(s.get("aggregator") or "") for s in _agg_specs
+                        if s.get("event") == "UserPromptSubmit" and not s.get("registry")), "")
+        _stop_ag = next((str(s.get("aggregator") or "") for s in _agg_specs if s.get("registry")), "")
+        if _ups_ag and any(ev == "UserPromptSubmit" and main == _ups_ag
+                           for ev, _sub, _sd, main in deployed):
+            hooks["UserPromptSubmit"] = _prune_aggregated_groups(
+                hooks.get("UserPromptSubmit"), _ups_ag)
+            deployed = [row for row in deployed
+                        if row[0] != "UserPromptSubmit" or row[3] == _ups_ag]
+        if _stop_ag and any(ev == "Stop" and main == _stop_ag
+                           for ev, _sub, _sd, main in deployed):
+            _write_stop_registry(deployed, dry)
+            _stop_before = sum(len(g.get("hooks") or []) for g in (hooks.get("Stop") or [])
+                               if isinstance(g, dict))
+            hooks["Stop"] = _prune_aggregated_groups(hooks.get("Stop"), _stop_ag)
+            _stop_after = sum(len(g.get("hooks") or []) for g in (hooks.get("Stop") or [])
+                              if isinstance(g, dict))
+            stop_pruned = _stop_before != _stop_after
+            deployed = [row for row in deployed
+                        if row[0] != "Stop" or row[3] == _stop_ag]
     for ev, sub, _sd, _m in deployed:
         arr = hooks.setdefault(ev, [])
         base = os.path.basename(sub)
@@ -2000,9 +2713,26 @@ def verify_deployed(mc=None, hooks_root=None, settings_path=None):
     except Exception as _e:
         print("ℹ️ 版本 diff 自查跳过（提示层·不阻断）：%s" % _e)
 
+    if mc and not route_guard_config_ok(mc):
+        print("!! 护栏规则真源缺失或 rules 为空：%s/脚本中心/route_guard_config.json" % mc)
+        return 1
+    if mc and not shadow_frontmatter_ok(mc):
+        print("!! SHADOW frontmatter 七键缺失或未闭合：%s/潜意识层/SHADOW.md" % mc)
+        return 1
+
     _hr = hooks_root if hooks_root else HOOKS_ROOT
     _st = settings_path if settings_path else SETTINGS
     report_hook_three_state()  # P12：核验即呈报差异三态（只读·不影响 rc 判定）
+    try:
+        report_script_center_three_state(mc)  # v2.2.38 D3：传 verify_deployed 的 mc 参数（⛔读全局 MC_PATH——--verify 分支在 main 赋值前调用会 NameError）
+    except Exception as _e:
+        print("⚠️ 脚本中心三态呈报异常（不阻断核验）：%s" % _e)
+    try:
+        _sig_ok, _sig_line = _hook_signature_reconcile()  # v2.2.38 remediation P2-10：签名对账+归因进 --verify（只读·无副作用）
+        if not _sig_ok:
+            print("⚠️ hook_protocol 签名对账（--verify 只读呈报·不拦 rc）：%s" % _sig_line)
+    except Exception as _e:
+        print("⚠️ hook_protocol 签名对账异常（不阻断核验）：%s" % _e)
     # 与部署共用同一份 ROSTER/RULE_DATA —— 核查口径不可能与安装口径脱节。
     # 返回 0=全过；1=有缺失（明细打印到 stdout）。
 
@@ -2069,11 +2799,32 @@ def verify_deployed(mc=None, hooks_root=None, settings_path=None):
                 reg_text = ""
         cap_text = open(os.path.join(PKG, "adapters", _PLATFORM_ID, "capability.yaml"),
                         encoding="utf-8").read()
-        # ① 插件 id 注册核（须出现在 openclaw.json 的 plugins.entries/allow）
-        plugin_ids = re.findall(r"^\s*-\s*([A-Za-z0-9][A-Za-z0-9_.\-]+)\s*$", cap_text, re.M)
-        for pid in plugin_ids:
-            if pid not in reg_text:
-                miss_reg.append("plugin:" + pid)
+        # ① 插件 id 注册核 —— 2026-12-01 N15 根治（原写法两处越界，实测让 autoclaw/lobsterai/zwork
+        #    在全新机上**恒红**，红的是闸不是包）：
+        #    a) 原 `^\\s*-\\s*item$` 全文正则会把 capability.yaml 里与插件无关的列表项一并当插件核
+        #       ⇒ 改只抓 `plugin_ids:` 该块（作用域收窄，⛔不依赖 YAML 解析器是否支持列表）；
+        #    b) 原要求**全部**声明 id 出现在宿主 openclaw.json，而该文件由宿主自己生成
+        #       （adapters/*/setup.sh 明文「安装器不写」），且包内 `adapters/<端>/plugins/` 无源的
+        #       插件本不是本包交付物 ⇒ 只核**包内确有 plugins/ 源**的 id（hermes 19 件全在包内＝照核）；
+        #    c) 宿主文件不存在（全新机·宿主没启动过）⇒ 记「未覆盖」显式声明，
+        #       ⛔既不计红也不静默判绿；报绿必带基数（核几件/跳过几件）。
+        _blk = re.search(r"^plugin_ids:\s*\n((?:[ \t]*-[ \t]+\S+[ \t]*\n)+)", cap_text, re.M)
+        plugin_ids = re.findall(r"-\s*([A-Za-z0-9_.\-]+)", _blk.group(1)) if _blk else []
+        _plug_src = os.path.join(PKG, "adapters", _PLATFORM_ID, "plugins")
+        shipped = [p for p in plugin_ids if os.path.isdir(os.path.join(_plug_src, p))]
+        host_side = [p for p in plugin_ids if p not in shipped]
+        if not _blk:
+            print("ℹ️ 本端 capability 未声明 plugin_ids → 插件注册腿不适用（核 0 件）")
+        elif not os.path.isfile(ojson):
+            print("ℹ️ 宿主注册面 %s 尚不存在（全新机·宿主未启动过）→ 本腿记未覆盖，不计红也不判绿" % ojson)
+            print("ℹ️ 未覆盖基数：应核 %d 件·其中包内交付 %d 件·宿主侧 %d 件（本腿未执行任何断言）"
+                  % (len(plugin_ids), len(shipped), len(host_side)))
+        else:
+            for pid in shipped:
+                if pid not in reg_text:
+                    miss_reg.append("plugin:" + pid)
+            print("ℹ️ 插件注册核验基数：包内交付 %d/%d 件参与核；宿主侧插件 %d 个非本包交付·不核"
+                  % (len(shipped), len(plugin_ids), len(host_side)))
         # ② 交付脚本落盘核（src 分派·与 zcode 同构）
         entries = re.findall(
             r"script:\s*([A-Za-z0-9_.\-]+\.py)[^\n]*?src:\s*([A-Za-z0-9_/\-.])",
@@ -2115,7 +2866,8 @@ def verify_deployed(mc=None, hooks_root=None, settings_path=None):
     #     ③标准分支按 SETTINGS 读 settings.json ⇒ 本端恒读空 ⇒ 交付面全件假红。
     #   ⛔ 核验清单 = capability hooks_surface.delivered（端交付面 SSOT·条文33）——
     #     不用 len(ROSTER) 全集（会把「WB 域件」误判为本端欠账·与 zcode 同族教训）。
-    minimaxcode_form = (_PLATFORM_ID == "minimaxcode")
+    # 核验形态从声明取（工单件① 数据化）：端名不再进判据
+    minimaxcode_form = (_cap_get("hooks_verify_face") == "minimax_plugin")
     if minimaxcode_form:
         _cfg_root = _CFG_ROOT_ABS or os.path.expanduser(cap.get("config_root", "~/.minimax"))
         _mj_hooks = os.path.join(_cfg_root, "plugins", "bulutuo-guards", "hooks", "hooks.json")
@@ -2198,7 +2950,7 @@ def verify_deployed(mc=None, hooks_root=None, settings_path=None):
     #   原生六事件 protojson 端——注册面 = <配置根>/config/hooks.json（4 组统一适配器入口）
     #   + <配置根>/config/skills.json（原生多路径直挂白名单）。
     #   核验清单 = capability hooks_surface.delivered（端交付面 SSOT·条文33）。
-    antigravity_form = (_PLATFORM_ID == "antigravity")
+    antigravity_form = (_cap_get("hooks_verify_face") == "antigravity_config")
     if antigravity_form:
         _cfg_root = _CFG_ROOT_ABS or os.path.expanduser(cap.get("config_root", "~/.gemini"))
         _ag_hooks = os.path.join(_cfg_root, "config", "hooks.json")
@@ -2388,21 +3140,29 @@ def verify_deployed(mc=None, hooks_root=None, settings_path=None):
             data = {}
     hooks = data.get("hooks", {}) if isinstance(data, dict) else {}
 
-    if _PLATFORM_ID == "qodercn":
+    # Stop 聚合面核验（工单件① 数据化·2026-12-01）：件名/超时/名册文件名全读声明，
+    #   ⛔再写死 `_PLATFORM_ID == "qodercn"`；未声明该机制的端（含 workbuddy）行为不变。
+    _stop_spec = next((s for s in (_cap_get("aggregated_hook_entries") or [])
+                       if isinstance(s, dict) and s.get("registry")), None)
+    if _stop_spec:
+        _stop_ag = str(_stop_spec.get("aggregator") or "")
+        _stop_to = int(_stop_spec.get("timeout") or 90)
+        _stop_regfile = str(_stop_spec.get("registry") or "stop_hooks_registry.json")
         _stop_live = [h for grp in (hooks.get("Stop") or []) if isinstance(grp, dict)
                       for h in (grp.get("hooks") or []) if isinstance(h, dict)]
-        if len(_stop_live) != 1 or "stop_hook_aggregator.py" not in _stop_live[0].get("command", ""):
-            miss_reg.append("Stop 必须且只能注册 stop_hook_aggregator.py 一条")
-        elif _stop_live[0].get("timeout") != 90:
-            miss_reg.append("stop_hook_aggregator.py timeout 必须为 90")
-        _stop_registry = os.path.join(os.path.dirname(_st), "stop_hooks_registry.json")
+        _stop_aggs = [h for h in _stop_live if _stop_ag in str(h.get("command") or "")]
+        if len(_stop_aggs) != 1:
+            miss_reg.append("Stop 必须且只能注册一条 %s（用户自造 Hook 不计）" % _stop_ag)
+        elif _stop_aggs[0].get("timeout") != _stop_to:
+            miss_reg.append("%s timeout 必须为 %d" % (_stop_ag, _stop_to))
+        _stop_registry = os.path.join(os.path.dirname(_st), _stop_regfile)
         try:
             with open(_stop_registry, encoding="utf-8") as f:
                 _stop_items = json.load(f)
             if not isinstance(_stop_items, list) or not _stop_items:
-                miss_reg.append("stop_hooks_registry.json 必须为非空 provider 列表")
+                miss_reg.append("%s 必须为非空 provider 列表" % _stop_regfile)
         except (OSError, ValueError):
-            miss_reg.append("stop_hooks_registry.json 缺失或不可解析")
+            miss_reg.append("%s 缺失或不可解析" % _stop_regfile)
 
     def registered(ev, base, carrier=None):
         needle = carrier or base
@@ -2432,7 +3192,7 @@ def verify_deployed(mc=None, hooks_root=None, settings_path=None):
         #                   ② 其 provides_hooks **含声明事件**（⛔不再只对插件名）
         #                   ③ 包内有源 adapters/<端>/plugins/<名>/
         #     script 形态：维持原判据（落盘 + registered）
-        _plug_reg = os.path.expanduser("~/.hermes/plugins")
+        _plug_reg = os.path.join(_CFG_ROOT_ABS or os.path.expanduser(cap.get("config_root", "~/.hermes")), "plugins")
         for _e in _deliv:
             # 2026-10-06 防御：端SSOT 条目若为裸字符串（capability 用了非受控子集写法
             # 或 _mini_yaml 未能还原行内 dict），按「只有文件名、无事件」降级处理，
@@ -2454,7 +3214,7 @@ def verify_deployed(mc=None, hooks_root=None, settings_path=None):
                     continue
                 _pyaml = os.path.join(_plug_reg, _pn, "plugin.yaml")
                 if not os.path.isfile(_pyaml):
-                    miss_reg.append("%s（插件未安装：~/.hermes/plugins/%s/plugin.yaml 不在）" % (_pn, _pn))
+                    miss_reg.append("%s（插件未安装：%s 不在）" % (_pn, _pyaml))
                     continue
                 try:
                     _ptxt = open(_pyaml, encoding="utf-8").read()
@@ -2556,6 +3316,15 @@ def gate_check(platform_id):
     verify_ps1 = os.path.join(_pkg_dir, "verify.ps1")
     if not os.path.isfile(verify):
         print("❌ 发版门禁脚本缺失: %s（三面判据真源·打包前须随包分发）" % verify)
+        return 2
+    pkg_cfg = os.path.join(_pkg_dir, "references", "scripts", "route_guard_config.json")
+    try:
+        with open(pkg_cfg, encoding="utf-8") as f:
+            _cfg_data = json.load(f)
+        if not _cfg_data.get("rules"):
+            raise ValueError("rules 为空")
+    except (OSError, ValueError, TypeError) as e:
+        print("❌ 发版门禁：护栏规则真源缺失/损坏 %s（%s）⇒ 拒绝发布" % (pkg_cfg, e))
         return 2
 
     # 2026-10-27（G路径体检 C7-6）：发版门禁补 ps1 腿——原只委派 verify.sh，
@@ -2660,6 +3429,153 @@ def write_user_versions(mc, dry=False):
         print("!! 装机归属登记写入失败（不阻塞·版本快照原件仍在）：%s" % _e)
     print("①c 版本快照：组件级版本已写入 %s/versions.json（供升级对比）" % dst_dir)
     return True
+
+
+def route_guard_config_ok(mc):
+    """护栏规则真源必须随包落盘且三条规则非空，缺件即 fail-closed。"""
+    p = os.path.join(mc, "脚本中心", "route_guard_config.json")
+    try:
+        with open(p, encoding="utf-8") as f:
+            data = json.load(f)
+        return bool(data.get("rules"))
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def _package_version():
+    try:
+        text = open(os.path.join(PKG, "version.md"), encoding="utf-8").read()
+        m = re.match(r'^\s*version:\s*["\']?([0-9.]+)', text)
+        return m.group(1) if m else ""
+    except OSError:
+        return ""
+
+
+def _backup_upgrade_file(mc, path, label):
+    ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    dst = os.path.join(mc, "记忆琥珀", "升级前备份_" + ts, label)
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    shutil.copy2(path, dst)
+    return dst
+
+
+def shadow_frontmatter_ok(mc):
+    p = os.path.join(mc, "潜意识层", "SHADOW.md")
+    if not os.path.isfile(p):
+        return True
+    try:
+        with open(p, encoding="utf-8", newline="") as f:
+            lines = f.read().splitlines()
+        if not lines or lines[0].strip() != "---":
+            return False
+        close = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
+        if close is None:
+            return False
+        keys = {line.split(":", 1)[0].strip() for line in lines[1:close] if ":" in line}
+        return {"title", "type", "status", "version", "date", "summary", "source"} <= keys
+    except OSError:
+        return False
+
+
+def ensure_shadow_frontmatter(mc, dry=False):
+    """旧 SHADOW 只补七个托管键，正文与用户键保持原样。"""
+    p = os.path.join(mc, "潜意识层", "SHADOW.md")
+    if not os.path.isfile(p):
+        return 0
+    with open(p, encoding="utf-8", newline="") as f:
+        lines = f.read().splitlines(keepends=True)
+    nl = "\r\n" if lines and lines[0].endswith("\r\n") else "\n"
+    defaults = {
+        "title": "SHADOW", "type": "log", "status": "active", "version": "v4.2",
+        "date": datetime.date.today().isoformat(),
+        "summary": "潜意识层·知行偏差追踪与对质记录", "source": "潜意识层/SHADOW.md",
+    }
+    if lines and lines[0].strip() == "---":
+        close = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
+        if close is None:
+            raise ValueError("SHADOW frontmatter 缺闭合 ---")
+        keys = {line.split(":", 1)[0].strip() for line in lines[1:close] if ":" in line}
+        missing = [k for k in defaults if k not in keys]
+        if not missing:
+            return 0
+        ins = ["%s: %s%s" % (k, defaults[k], nl) for k in missing]
+        new_lines = lines[:close] + ins + lines[close:]
+    else:
+        new_lines = ["---" + nl] + ["%s: %s%s" % (k, v, nl) for k, v in defaults.items()] + ["---" + nl, nl] + lines
+    if dry:
+        print("[dry-run] 将补 SHADOW frontmatter: %s" % p)
+        return 1
+    backup = _backup_upgrade_file(mc, p, "潜意识层/SHADOW.md")
+    with open(p, "w", encoding="utf-8", newline="") as f:
+        f.write("".join(new_lines))
+    print("🔁 SHADOW 结构补全：%s（备份 %s）" % (p, backup))
+    return 1
+
+
+# 2026-12-06 端机反馈 Q-12/N-05 根治（批 B1）：版本戳迁移限域。
+#   旧实现「布洛陀\s*[vV]?\d+\.\d+\.\d+」不分语境全文替换 ⇒ 历史叙述被刷成当前版
+#   （用户实证「2026-07-21 已合并官方布洛陀 V1.2.1」被改成 V2.2.36，时间线失真）。
+#   新判据三层：
+#     ① 行首字段锚（当前版本声明）：布洛陀系统版本/布洛陀版本/系统版本/安装包版本/包版本/当前版本
+#     ② 旧形态（布洛陀 + 版本号）仅当该行不含历史词（已合并/历史/沿革/曾/原为/前值/迁移自/此前/旧版）
+#     ③ 其余一律不动（模板自身 v1.x 版本、记忆蓝图版本轨迹等本来就不该被迁移）
+_VERSION_FIELD_RE = re.compile(
+    r'^(\s*>?\s*)((?:布洛陀系统版本|布洛陀版本|系统版本|安装包版本|包版本|当前版本)\s*[:：]\s*[vV]?\s*)'
+    r'\d+\.\d+\.\d+', re.M)
+_HISTORY_MARKERS = ("已合并", "历史", "沿革", "曾", "原为", "前值", "迁移自",
+                    "此前", "旧版", "升级记录", "变更记录", "曾用", "初版")
+
+
+def _migrate_package_version_text(text, pkgver):
+    if not pkgver:
+        return text
+    # ① 字段锚：当前版本声明一律迁到当前包版本
+    text = _VERSION_FIELD_RE.sub(lambda m: m.group(1) + m.group(2) + pkgver, text)
+    # ② 旧形态：仅无历史词的行（历史叙述原样保留）
+    out = []
+    for line in text.splitlines(keepends=True):
+        if "布洛陀" in line and not any(h in line for h in _HISTORY_MARKERS):
+            line = re.sub(r'(布洛陀\s*(?:安装包)?\s*[vV]?\s*)\d+\.\d+\.\d+',
+                          lambda m: m.group(1) + pkgver, line)
+        out.append(line)
+    return "".join(out)
+
+
+def migrate_system_file_versions(mc, cfg_root, cap=None, dry=False):
+    """只迁移明确的包版本标记，绝不替换模板/内容自身的 v1.x 版本。"""
+    pkgver = _package_version()
+    if not pkgver:
+        raise ValueError("version.md 不可读，拒绝迁移版本戳")
+    paths = [os.path.join(mc, "核心层", "CORE.md"),
+             os.path.join(mc, "情境层", "动态状态快照.md")]
+    for rel in (system_file_targets(cfg_root, cap) or {}).values():
+        if isinstance(rel, str) and rel.lower().endswith(".md"):
+            paths.append(rel)
+    changed = 0
+    for p in dict.fromkeys(paths):
+        if not os.path.isfile(p):
+            continue
+        with open(p, encoding="utf-8", newline="") as f:
+            old = f.read()
+        new = _migrate_package_version_text(old, pkgver)
+        if new == old:
+            continue
+        _changed_lines = sum(1 for a, b in zip(old.splitlines(), new.splitlines()) if a != b)
+        if dry:
+            # 2026-12-06（批 B1）：dry-run 打印行级差异（改哪几行当场可见·⛔不再盲迁）
+            print("[dry-run] 将迁移包版本戳 → %s: %s（%d 行）" % (pkgver, p, _changed_lines))
+            for _a, _b in zip(old.splitlines(), new.splitlines()):
+                if _a != _b:
+                    print("    - %s" % _a.strip()[:140])
+                    print("    + %s" % _b.strip()[:140])
+            changed += 1
+            continue
+        backup = _backup_upgrade_file(mc, p, "端系统文件/" + os.path.basename(p))
+        with open(p, "w", encoding="utf-8", newline="") as f:
+            f.write(new)
+        print("🔁 包版本戳迁移：%s（→ %s·%d 行·备份 %s）" % (p, pkgver, _changed_lines, backup))
+        changed += 1
+    return changed
 
 
 def _strip_inline_comment(s):
@@ -3054,7 +3970,15 @@ def write_runtime_paths(archive_root, cap=None, cfg_root=None, dry=False):
     mod.reset_cache()
     os.environ["BULUOTUO_RUNTIME_PATHS"] = os.path.join(
         os.path.expanduser(target_cfg), "doenglingz", "runtime_paths.json")
-    data = build_runtime_paths(archive_root, cap)
+    # 插件会按语义键取路径；标准目录必须先由安装器创建，再写入声明，
+    # 否则 worklog/custom_route/memory_amber 等键被 exists_check 静默省略。
+    if not dry:
+        for _key, _rel in RUNTIME_PATH_DIRS.items():
+            _p = os.path.join(os.path.abspath(os.path.expanduser(archive_root)),
+                              *(_rel if isinstance(_rel, tuple) else (_rel,)))
+            _target = os.path.dirname(_p) if _key == "twin_spec" else _p
+            os.makedirs(_target, exist_ok=True)
+    data = build_runtime_paths(archive_root, cap, exists_check=not dry)
     # 2026-10-20：kb_root/diary_root 若为默认库位且不存在 → 先建再声明
     #（不破"声明里不放不存在路径"不变量；vault 命中时本就存在，不触碰）
     if not dry:
@@ -3088,6 +4012,23 @@ def write_runtime_paths(archive_root, cap=None, cfg_root=None, dry=False):
     if dry:
         return data, None
     written = mod.write(data)
+    # 2026-12-06 端机反馈 N-10 根治：调度腿（launchd / Windows 计划任务）启动时**不带 env**
+    #   ⇒ runtime_paths.py 探测链只能走第 3 档「模块同目录」；而声明唯一写点在
+    #   <配置根>/doenglingz/ ⇒ 调度器必然 DeclNotFound（用户端实测 rc=1·mac plist 同病）。
+    #   修法：在 <MC>/脚本中心/ 落同内容镜像（与 runtime_paths.py 同目录）——单源仍是
+    #   配置根那份，本处为可及性镜像；每次安装重写，内容恒与声明一致。
+    try:
+        _mc_scripts = os.path.join(os.path.abspath(os.path.expanduser(archive_root)), "脚本中心")
+        if os.path.isdir(_mc_scripts):
+            _mirror = os.path.join(_mc_scripts, "runtime_paths.json")
+            _tmp = _mirror + ".tmp-decl"
+            with open(_tmp, "w", encoding="utf-8") as _mf:
+                json.dump(data, _mf, ensure_ascii=False, indent=1)
+            os.replace(_tmp, _mirror)
+            if not written:
+                written = _mirror
+    except OSError as _me:
+        print("⚠️ runtime_paths 脚本中心镜像写入失败（调度腿将依赖 env）：%s" % _me)
     return data, written
 
 
@@ -3502,7 +4443,11 @@ def _surface_gate_preflight():
         print("   包内容不完整（连门禁自己都没打进来）·请重新获取发布包")
         return 2
     def _gate_run():
-        return _sp.run([sys.executable, _gate, _pkg_root],
+        # 2026-12-06（批A出包实测·安装前置被拖成分钟级）：platform_compat 全量 21 项在
+        #   1700+ 文件包上 8-10 分钟，而本预检的设计意图只是两项判据——改走 --preflight-only
+        #   （检查⑭空/近空件 + P1导入守卫）。全量检查仍归发布链（generate/守卫）真跑；
+        #   ⛔不降判据强度、⛔不改两项判据实现。
+        return _sp.run([sys.executable, _gate, _pkg_root, "--preflight-only"],
                        capture_output=True, text=True, encoding="utf-8",
                        errors="replace", timeout=900)
     try:
@@ -3538,7 +4483,7 @@ def _surface_gate_preflight():
             print("── stderr 尾 ──\n%s" % _e2[-1200:])
         print("   若为隔离装/夹具且确认可跳过：BLT_SKIP_SURFACE_GATE=1（逃生阀·理由自留痕）")
         return 2
-    print("✅ 发布面内容级门禁通过（空/近空件 + Unix-only导入守卫 + 编码/配对等 %d 项）" % 18)
+    print("✅ 发布面内容级门禁通过（preflight-only·2 项：⑭空/近空件 + P1导入守卫；全量 21 项归发布链）")
     return 0
 
 
@@ -3574,7 +4519,7 @@ def main():
         while "--cfg-root" in __import__("sys").argv:
             i = __import__("sys").argv.index("--cfg-root")
             __import__("sys").argv[i:i+2] = []
-    global HOOKS_ROOT, SETTINGS, _PLATFORM_ID, _CFG_ROOT_ABS
+    global HOOKS_ROOT, SETTINGS, _PLATFORM_ID, _CFG_ROOT_ABS, _CAP
     # ─── G2-2 根治·缺省不再静默回落 workbuddy：环境自证 + fail-loud 转人 ───
     _env_hits = _detect_platform_from_env()
     if not _platform_explicit:
@@ -3678,6 +4623,7 @@ def main():
             SETTINGS = os.path.join(cfg_root, "settings.json")
         _PLATFORM_ID = _plat_args.platform
         _CFG_ROOT_ABS = cfg_root
+        _CAP = dict(cap or {})
         # v2.0.1 端专属钩子（数据化·capability.extra_hooks·ROSTER 唯一数据源不变·
         # deploy/注册/核查三处循环自动覆盖，不另抄清单）
         for _er in (cap.get("extra_hooks") or []):
@@ -3716,6 +4662,10 @@ def main():
                 #    以 argparse 解析结果为准（位置参数 mc），⛔ 不猜末尾 token。
                 mc_arg = _plat_args.mc or ""
                 _dry_run = "--dry-run" in sys.argv
+                # 声明 Skill 软链能力的端，setup 会检查 <MC>/技能配置；必须在委派前先落 Skill，
+                # 否则首装必然“端接入未完成”，而 --deploy-skills 又在此后才执行。
+                if _caps.get("skill_symlink") is True and mc_arg:
+                    deploy_skills(mc_arg, dry=_dry_run)
                 _sp_cmd = build_setup_command(entry, alt_setup, mc_arg, _dry_run)
                 _setup_runtime = "PowerShell" if str(entry).lower().endswith(".ps1") else "bash"
                 _env = dict(os.environ)
@@ -3731,6 +4681,16 @@ def main():
                 # （INSTALL 主命令场景：新手先建空文件夹再跑）。端 setup 见此标志把空/未成型 MC
                 # 判 ⏳ 中途态继续落端件；⛔ 非空且无指纹仍硬拒（人直跑 setup.sh 无此标志=原守卫完整）。
                 _env["BLT_INSTALL_CHAIN"] = "1"
+                # 🔴 2026-12-01 全新机根治（hermes 端实测 exit=2 的真因）：bash 委派只把 MC 当
+                #   **位置参数**传（build_setup_command），而 8 个端的 setup 读的是
+                #   **BULUOTUO_MEMORY_CENTER** 环境变量（实 grep：antigravity/doubaowork/hermes/
+                #   lobsterai/qodercn/qoderdesktop/qwen/zcode），只有 lobsterai/zwork 解析位置参数
+                #   ——两套契约不相交 ⇒ 端 setup 只能回落"扫 HOME 找含『开发工具』的目录"，
+                #   全新机（隔离 HOME）扫不到即 exit=2「未找到记忆中心」。作者机上这一腿是
+                #   **宿主存量兜出来的假绿**。改法取端中立一侧：委派时同时导出该 env，
+                #   ⛔不给每个端各补一份位置参数解析（那才是八本账）。
+                if mc_arg:
+                    _env["BULUOTUO_MEMORY_CENTER"] = mc_arg
                 # bash 端保持 MC 位置参数 + --dry-run；PowerShell 端由 build_setup_command
                 # 翻译为 -MemoryCenter / -DryRun，避免把 bash 契约硬套到 Windows。
                 if _dry_run:
@@ -4030,6 +4990,10 @@ def main():
     if n_conflict or n_err:
         print("   ⚠️ 规则层：%d 项冲突 · %d 项硬失败 —— 用户文件均未被覆盖（写入件才有备份："
               "记忆琥珀/安装前备份/；纯冲突=零写入·原文即在盘上）" % (n_conflict, n_err))
+    if n_conflict:
+        # 2026-12-06 端机反馈 N-09（批 B2 导流）：冲突的根因是定制写进了官方标记段内部。
+        print("   💡 定制迁移指引：若你的条目写在 `BULUOTUO:BEGIN … END` 标记段内部，每次升级都会冲突；"
+              "模板尾部已预留「端侧扩展区（USER-EXTEND:BEGIN）」，把定制迁到该行之后即可永久免合并。")
 
     if _skip_hooks:
         print("%s②③ 钩子部署/注册：跳过（本端无 hook 事件·端适配承载非标准机制·公共资产已装）" % tag)
@@ -4088,6 +5052,14 @@ def main():
         else:
             print("   ❌ 二次委派 rc=%d（首次判定保持·端接入面可能仍残）" % rc2)
 
+    # 旧版用户文件结构迁移：只补托管键/包版本戳，正文与用户内容不动
+    try:
+        ensure_shadow_frontmatter(MC_PATH, a.dry_run)
+        migrate_system_file_versions(MC_PATH, _CFG_ROOT_ABS, _cap_for_msg, a.dry_run)
+    except Exception as _migrate_e:
+        print("!! 升级迁移失败（未完成部分保留备份）：%r" % _migrate_e)
+        return 1
+
     # 写版本快照（供升级时组件级对比）— dry-run 也打印，不写盘
     write_user_versions(MC_PATH, a.dry_run)
 
@@ -4131,6 +5103,17 @@ def main():
     for name in RULE_DATA + RULE_FILES:
         if not os.path.isfile(os.path.join(MC_PATH, "记忆规则", name)):
             bad.append("记忆规则/%s" % name)
+    if not _skip_hooks:
+        try:
+            _sig_ok, _sig_line = _hook_signature_reconcile()  # v2.2.38 I（#13）：函数签名对账·缺函数=安装不完整
+            if not _sig_ok:
+                bad.append("hooks/" + _sig_line)
+        except Exception as _e:
+            print("⚠️ hook_protocol 签名对账异常（不阻塞自检其余项）：%s" % _e)
+    if not route_guard_config_ok(MC_PATH):
+        bad.append("脚本中心/route_guard_config.json（缺失或 rules 为空·护栏会 fail-open）")
+    if not shadow_frontmatter_ok(MC_PATH):
+        bad.append("潜意识层/SHADOW.md（frontmatter 七键缺失或未闭合）")
     # R2 填后语法门禁（2026-10-11 _fill 转义雷根治卡）：被填 .py/.json 编译级复检
     bad.extend(fill_syntax_guard())
     if bad:
@@ -4141,6 +5124,12 @@ def main():
               "（钩子本端不适用·由端适配承载）")
     else:
         print("✅ 部署后自检：%d 个钩子 + 依赖件 + 规则数据全部落盘" % len(ROSTER))
+
+    # ─── 🧩 用户 overlay 应用腿（v2.2.38 H·#7：包内件先落→overlay 后覆盖·单一优先级）───
+    try:
+        deploy_overlay(MC_PATH, HOOKS_ROOT, a.dry_run)
+    except Exception as _e:
+        print("⚠️ overlay 应用异常（%s: %s）——不阻塞安装·overlay 件下次安装重应用" % (type(_e).__name__, _e))
 
     # ─── 🔴 到货回执（装后唯一出口·⛔ 禁手写副本）──────────────────
     # 放在**部署后自检之后**：自检的 `bad` 列表此时已算出，正是回执的原料。

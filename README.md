@@ -1,7 +1,7 @@
-# 五层记忆系统 · 布洛陀 2.2.34 多平台版
+# 五层记忆系统 · 布洛陀 2.2.38 多平台版
 
 > **33道题，让你手上的 AI 工具真正理解你。**
-> 适配 **12 端**（包内 12 个 `capability.yaml`；千问 / TeleAgent 为规划占位，不计入支持数）——WorkBuddy / Qoder CN / Qoder Desktop / Trae CN / MiniMax Code / ZCode / 豆包办公 / Hermes / Antigravity / AutoClaw（旧客户端兼容层）/ LobsterAI（收尾中·暂不推荐）/ Zwork（AutoClaw 新客户端）。
+> 适配 **13 端**（包内 13 个 `capability.yaml`；TeleAgent 为规划占位，不计入支持数）——WorkBuddy / Qoder CN / Qoder Desktop / Trae CN / MiniMax Code / ZCode / 豆包办公 / Hermes / Antigravity / AutoClaw（旧客户端兼容层）/ LobsterAI（收尾中·暂不推荐）/ Zwork（AutoClaw 新客户端）/ 千问办公（Qwen Work）。
 >
 > **每端装完你手上会多出什么**（别只看"支持"两个字）：
 >
@@ -12,6 +12,9 @@
 > | Qoder Desktop | 五系统文件 + rules/ 常驻 + settings.json 4 事件 20 条（作者机另含 2 个权限探针，共 6/22） | 无 |
 > | Trae CN | 规则三文件 + 6 事件钩子（25 件） | 无 |
 > | MiniMax Code | 系统文件三合一（AGENTS.md + user.md + MEMORY.md）+ 3 事件钩子（20 条·Stop 8 条走 JSON 契约适配器 + 2 条 TSL 直挂 + SessionStart 4） | 无（⚠️ **用默认会话**·长期记忆只对内置默认会话开放） |
+
+> **TSL 验证树**：童灵上岗回合的 L0-L7 机械自检（✅做到/🔴没做/⚪本端无此锚/🟡存疑）——唯一生产者 `脚本中心/tsl_emit.py`，AI 只原样 relay；全章见发布手册「12b / TSL 验证树」节。
+
 > | ZCode | 规则三文件 + 7 事件钩子 + 数据清理 | 无 |
 > | 豆包办公 | **待粘贴文本**（本端无规则目录） | **手动粘贴 1 步** |
 > | Hermes | 规则三文件 + **18 个插件**（人格注入 / 路由 / 守卫 / 台账） | 无 |
@@ -19,6 +22,7 @@
 > | AutoClaw（旧客户端） | 规则三文件 + extensions 注入插件 + crontab 巡检 | 无（新客户端优先用 Zwork） |
 > | LobsterAI（未适配完毕） | AGENTS.md 头部准则 + 4 个 OpenClaw 插件（rules 注入未完成） | 无 |
 > | Zwork（AutoClaw 新客户端） | 端实体对账（五系统文件等价物+平台 Memory）·对账吸收模式零覆盖 | 无 |
+> | 千问办公（Qwen Work） | 四件常驻系统文件（SOUL / AGENTS / USER / MEMORY）+ 3 类事件钩子（14 条命令）+ 10 个 Skill + 联邦知识引擎 + 数字分身套件 | 无 |
 >
 > 逐端细则见 INSTALL.md §支持平台。安装时按端能力自动分流；Zwork 端安装=对账吸收模式（端实体+平台 Memory·零覆盖）。
 
