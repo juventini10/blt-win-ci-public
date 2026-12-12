@@ -33,7 +33,17 @@
 > 曾出现的 `version.md = 2.0.0-dev` 属自造状态后缀：一个号同时存在两种宣称串，
 > 实测一处后缀制造 5 处门禁红＋归档名污染（`V2.0.0-dev.zip`），已于 2026-10-01 废除并上门禁。
 
-<!-- LAST-PUBLISHED: 2.2.35 (GitHub release v2.2.35 · 2026-12-02 · 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
+<!-- LAST-PUBLISHED: 2.2.38 (GitHub release v2.2.38 · 2026-12-12 · tag v2.2.38 · asset Buluotuo-AllPlatform-V2.2.38.zip（11,390,450 B · sha256 375f49771f9451cb99479ff7ad6322e8446571a91b4825be872501ec04f31d81）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
+
+## [2.2.39] — 2026-12-12
+
+### 修复（fix_reds 两红立即修·源侧增量·⛔未发布——LAST-PUBLISHED 仍 2.2.38）
+
+- **public `antigravity-setup` 两层根因（2026-11-28 起持续红·CI run `48979356764` 18 job 全绿实证）**：①`doenglingz_skill_onduty_tier_promote` `_skill_roots` 分隔符 `split(":")`→`split(os.pathsep)`——Windows 盘符冒号把 `SKILL_ROOTS_EXTRA` 路径切碎（runner TEMP(C:)/工作区(D:) 跨盘）⇒ promote 判 undeclared ⇒ adapter selftest :957 红（macOS 路径无冒号=假阴性）；②`adapters/antigravity/setup.ps1` 哈希读回改纯 .NET SHA256——pwsh7→python→powershell5.1 委派链继承 pwsh 的 PSModulePath（不含 System32 5.1 模块目录）⇒ `Get-FileHash` 不识别 ⇒ 主链安装红。
+- **release_preflight D6/D8/D13 存量红清零**：D6 腿C=INSTALL overlay 示例文件名占位化（`foo_guard.py` 假引用）·腿D=`review_ingest` v1.0 登记 mirror-manifest 投影入包（无主副本根治·drift_check_remind 回写命令落位）；D8=布局契约 `--rebaseline` 机械重算（基线 10 条+新落点 6 条·备份记忆琥珀）；D13=T3 用户面相对化 142 处（`过期: 绝对日期`→`安装日+Nd`·N=同行 TTL 提取·零语义重构）+T4 真源例行复审刷戳 2 处（条文零变更）。
+- **组件账随动**：`digital_twin.scripts` 16→17（review_ingest 入包·recount+母本生成器两面重算——2.2.38 曾踩 recount 包面-only 被镜像全量滚回的坑本轮闭环）。
+- **INSTALL 播报段**：2.2.39 六项用户视角改写（2.2.38 转上一版压缩行）；step7/盲审/rollback 双脚本/README/component-versions package_version=2.2.39 同步升号。
+- **验证**：public ci-matrix run `48979356764` @ `ead12ff` 整 run success（18 job 全 ✓·antigravity-setup 44s 绿·win-full/13 端 dry-run/posix 零回退）；release_preflight 全量 D4/D5/D6/D8/D11/D13 ✅（D12=发布闸 head-sha 口径·发布窗口核）；`generate_release --check` rc=0；promote `--self-test` 6/6+Windows/POSIX 双语义负例。
 
 ## [2.2.38] — 2026-12-12
 
