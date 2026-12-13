@@ -45,6 +45,10 @@
 - **INSTALL 播报段**：2.2.39 六项用户视角改写（2.2.38 转上一版压缩行）；step7/盲审/rollback 双脚本/README/component-versions package_version=2.2.39 同步升号。
 - **验证**：public ci-matrix run `48979356764` @ `ead12ff` 整 run success（18 job 全 ✓·antigravity-setup 44s 绿·win-full/13 端 dry-run/posix 零回退）；release_preflight 全量 D4/D5/D6/D8/D11/D13 ✅（D12=发布闸 head-sha 口径·发布窗口核）；`generate_release --check` rc=0；promote `--self-test` 6/6+Windows/POSIX 双语义负例。
 
+### 改进（2026-12-13）
+
+- **联邦检索引擎 v0.3.31（COMBO1 工程债清偿·任务卡《联邦检索卡种挤占与宏观效用》§五）**：纯向量补偿收窄（仅 Skill 源保 3.0、其余源统一 1.5）、AILIB 入库排除 2 个非卡台账文件、pool_books 硬插按桶分档（写作/文案 6 席、非写作桶 2 席）、方法/学习桶首源去停用 NOTES 改 CONCEPT+AILIB+POOL；缓存 schema 11→12 自动重建。生产验收：gate0 精确集 16/21·NDCG 0.643、模糊集 9/15、Eval24 23/24、五副本指纹守卫 5/5；回滚点=`记忆琥珀/联邦检索COMBO1落地-20261213/`。
+
 ## [2.2.38] — 2026-12-12
 
 ### 修复（WB 端机反馈 14 项收口·guards/runtime/docs_patch 三阶段·Qoder Desktop）

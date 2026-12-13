@@ -2,8 +2,8 @@
 title: "{Skill名} {版本号} 评估报告"
 type: reference
 status: active
-version: v1.4.0
-date: {YYYY-MM-DD}
+version: v1.5.0
+date: 2026-12-13
 summary: "{Skill名} {版本号} Loop评估结论与扣分分析"
 source: 评估知识库/test_results/skill_tests/{文件名}.md
 author: QClaw
@@ -13,6 +13,10 @@ normative_vocab: "RFC2119-equivalent (see 指令编写规范 §1.1)"
 ---
 
 # {Skill名} {版本号} 评估报告
+
+> **交付四栏与证据索引（2026-12-13 反哺·P0-2/P1-6 落地·⛔缺栏不封口）**：
+> **【交付四栏】**①已完成（带可重开证据指针）②真缺陷（带阻断级别·已修⛔重列）③已排程（具体 due+默认动作+三态出口·事件型也须 due 日期）④待裁决（裁决点+默认出口）。
+> **【证据索引】**每个「已完成/已修复/已写入」结论必须带可被第三者直接打开的证据路径（证据目录 `NN_附件/` 形态）；`/tmp` 只作中转⛔唯一落点；宣称必须同轮回读落盘对象（grep/行号/哈希/双向断言）。机械检查=`finalize_report.py`（缺栏/缺 due/缺默认动作/路径缺失 → 红）+`evidence_durability_check.py`。
 
 > **评估时间**：{YYYY-MM-DD HH:MM}
 > **评估类型**：{完整Loop评估 / 增量评估}（{上下文：版本变更说明}）
