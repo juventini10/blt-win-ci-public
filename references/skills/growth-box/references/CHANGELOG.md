@@ -5,6 +5,7 @@
 - **版本**：SKILL.md 4.20.1→4.21.0；frontmatter dependencies 25→26（登记 scripts/ironlaw_audit.py）。
 - **实证**：`--selftest` 4/4；`--due --days 7` 实跑列出 003/007/009/020/021/022；`--check` rc=0。
 - **补丁（12-02·Qoder Desktop·皮叔令「复用同一个解析函数」）**：`scripts/growth_box_schema_check.py` v2.4.0→v2.4.1——联动检查原用写死半角冒号正则（与 _get_field 宽容口径不一致，全角冒号语料被全量判「认知象限缺失」），改统一走 _get_field；self-test 补 L8（全角冒号正例→0）/L9（全角冒号+错误取值仍红→3·防恒绿）。SKILL 版本不变。
+- **补丁（12-13·Qoder Desktop·版本真值对账·末笔生效）**：`scripts/growth_box_schema_check.py` v2.4.1→v2.5.0——12-04 皮叔令「符合愿景最优解彻彻底底根治」加 Logged 记入时刻语义闸（ID 日期必须等于 Logged 日期·祖父化按 ID 日期≥2026-12-04），当批只在脚本头注释留痕未进本账 ⇒ 声明面滞后实物 ⇒ `run.sh` 版本真值闸 FAIL（2026-12-13 流程A 进场实测）。本行只补声明面与实物面对账，未改脚本、未改判据。SKILL 版本不变。
 
 ### v4.20.1 — 2026-11-29（机检入口快路径＋C6 去重执行＋抗体极性根治）
 
