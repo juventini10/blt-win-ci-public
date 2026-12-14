@@ -214,6 +214,11 @@ def _configure_runtime() -> None:
         ("doenglingz_level_declare_guard", [sys.executable, _resolve_script("doenglingz_level_declare_guard.py", "分身"), "--check"], None),
         ("tsl_closeout_guard", [sys.executable, _resolve_script("tsl_closeout_guard.py", "分身")], None),
         ("tsl_tree_hook", [sys.executable, _resolve_script("tsl_tree_hook.py", "分身")], None),
+        ("record_card_trigger", [sys.executable, _resolve_script("record_card_trigger.py")], {
+            "TRIGGER_HOST": "antigravity",
+            **({"TRIGGER_LEDGER": os.path.join(AGY_CACHE_DIR, "_selftest_trigger_ledger.md")}
+               if os.environ.get("HOOK_PROTOCOL_TEST") == "1" else {}),
+        }),
     ]
 
 
@@ -237,6 +242,25 @@ def _append_log(record: dict) -> None:
         record["ts"] = time.strftime("%Y-%m-%dT%H:%M:%S")
         with open(ADAPTER_LOG_PATH, "a", encoding="utf-8") as f:
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
+def _log_kb_delivery_failure(child: str, rc: int, nbytes: int, ms: int) -> None:
+    """2026-12-14 根治（2.2.38 Win反馈·假绿）：知识钩子（kb_inject_prompt）交付失败
+    （rc=124 超时 / rc≠0 / 空输出）时，往 kb_degrade.jsonl 记一条 hook_deadline_exceeded，
+    让 Stop 审计能把「trail 有记录但宿主没收到」降级为 computed_not_delivered，而非假绿 injected=True。
+    与钩子自身 _log_degrade 同落点（引擎根/logs/kb_degrade.jsonl·MC_ROOT/脚本中心/知识联邦引擎）。"""
+    try:
+        if not MC_ROOT:
+            return
+        _log_dir = os.path.join(MC_ROOT, "脚本中心", "知识联邦引擎", "logs")
+        os.makedirs(_log_dir, exist_ok=True)
+        rec = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+               "event": "hook_deadline_exceeded",
+               "detail": "adapter_delivery_failure child=%s rc=%s bytes=%d ms=%d" % (child, rc, nbytes, ms)}
+        with open(os.path.join(_log_dir, "kb_degrade.jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
     except Exception:
         pass
 
@@ -530,6 +554,9 @@ def handle_pre_invocation(payload: dict) -> dict:
             degraded.append(name)
         if ctx:
             blocks.append(ctx)
+        # 2026-12-14 根治（假绿）：知识钩子未交付（超时/空输出）→ 记 degrade，供 Stop 审计交叉核对
+        if name == "kb_inject_prompt" and not ctx:
+            _log_kb_delivery_failure(name, rc, len(ctx), ms)
         stats.append({"child": name, "rc": rc, "bytes": len(ctx), "ms": ms})
 
     if title_exists and rc_t is not None:
@@ -677,6 +704,16 @@ def convert_transcript_to_cc(src_path: str, conv_id: str) -> tuple[str, int, str
                 records.append(rec)
                 if role == "assistant":
                     last_asst = text
+            if isinstance(obj.get("tool_calls"), list):
+                for tc in obj["tool_calls"]:
+                    if isinstance(tc, dict) and tc.get("name"):
+                        args_val = tc.get("args") if "args" in tc else tc.get("arguments")
+                        records.append({
+                            "type": "function_call",
+                            "name": str(tc["name"]),
+                            "arguments": json.dumps(args_val, ensure_ascii=False)
+                            if isinstance(args_val, (dict, list)) else str(args_val or "{}"),
+                        })
 
     with open(lock_path, "a", encoding="utf-8") as lf:
         if fcntl:
