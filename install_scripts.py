@@ -2282,6 +2282,12 @@ def deploy_hooks(dry=False):
             base = {}
     landed = []  # (rel, srcdir)：全量落地件（主件+依赖），供指纹基线建档
     landed_paths = []  # 2026-12-06 N-03 回归闸：本轮实际落盘路径（占位符残留检查用）
+    # 2026-12-17 C14 净室升级实测（2.2.38→2.2.39）根治：ROSTER 两条 Stop 行（doenglingz_inject_prompt
+    #   与 tsl_tree_hook）共用依赖件 tsl_verify.py ⇒ 同轮第二次落件时盘上件是**本轮刚写的填占位符新版**，
+    #   与上轮基线 installed_sha8/pkg_sha8 必然不等，旧判据把它误读成「本机已改」→ 包侧更新被挡、
+    #   造出与正位字节相同的假 sidecar、--verify 恒红＝升级路死结。同 bug 脚本中心域（deploy 脚本
+    #   ctx["written"] 段）已修，本行为 hooks 域补齐同语义守卫。⛔不用整文件哈希豁免（会漏 loc 差异）。
+    _landed_rels = set()
     _disabled_set = _disabled_hooks()
     disabled_skipped = []
     for ev, loc, srcdir, main, deps in ROSTER:
@@ -2298,7 +2304,7 @@ def deploy_hooks(dry=False):
                 continue
             dst = os.path.join(dst_dir, fname)
             rec = base.get(rel) if base else None
-            if rec and os.path.isfile(dst) and not dry:
+            if rec and os.path.isfile(dst) and not dry and rel not in _landed_rels:
                 cur = _sha8(dst)
                 if cur not in (rec.get("installed_sha8"), rec.get("pkg_sha8"), "-"):
                     # 2026-12-06 端机反馈 N-08 通道（批 B5）：保护分两态显形——
@@ -2319,6 +2325,7 @@ def deploy_hooks(dry=False):
                 _fill(os.path.join(dst_dir, fname), MC_PATH)
                 landed_paths.append(dst)
             landed.append((rel, srcdir))
+            _landed_rels.add(rel)
         deployed.append((ev, "%s/%s" % (loc, main) if loc != "." else main, srcdir, main))
     global _LANDED_INDEX
     _LANDED_INDEX = landed
