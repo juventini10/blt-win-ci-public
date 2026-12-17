@@ -20,6 +20,15 @@ except Exception: pass
 #        + core域（2026-12-12 A2·WB端反馈#11补）：脚本中心/ 记忆蓝图/ 记忆规则/
 # Exempt: guard自身 / append_log_entry.py / growth-box scripts/（Skill自有引擎）
 #         + EXEMPT_PATHS（2026-12-12 A2·路径级合法自动写豁免·每条带写入方证据，见证据文件）
+# version: v0.16（2026-12-17 真机 Windows 二次红根治·2.2.39 Loop K1·CI run 50046373064）：
+#   ①Win模拟组留痕根出沙盒根治：本组曾设 MARKER_DIR="C:\\Users\\u\\.cache\\skill_gate\\"，
+#     POSIX 下它是 cwd 相对字面名（困在 tmp 里），真机 Windows 下它是真实盘路径——夹具种的
+#     core.active 因此跨副本存活：第一份副本 rc=0，第二份副本 W3（core 域）读到留痕即放行
+#     → 41/42 唯一红（三份随包实体 sha256 全等 68930d3f057cd412…，排除副本漂移与判据差异）。
+#     修：留痕根改宿主无关形状（".cache\\skill_gate\\" + cwd=tmp），种与读同侧，⛔不写宿主绝对路径。
+#   ②补外溢闸 W10/MUT3：W10 断言夹具生效中的留痕根 realpath 后仍在本轮 tmp 沙盒内
+#     （真机侧旧形状必红·Mac 侧恒绿，边界如实声明）；MUT3 把留痕根指到沙盒外证明该闸
+#     有分辨力（防 W10 沦为恒真腿）。守卫运行态判据零改动——本轮红是仪器沙盒，不是拦截面。
 # version: v0.15（2026-12-17 真机 Windows 自测红根治·2.2.39 Loop K1）：
 #   ①P7c 跨端口径修正：原判据 `LOGS/… → 必拦` 把 POSIX 大小写敏感写成通用期望，真机
 #     Windows（normcase 折叠）同形状落进豁免子树返回放行 → 39/40 唯一红。折叠平台上二者是
@@ -747,7 +756,12 @@ def self_test():
                 ("C:\\Users\\u\\MC\\记忆规则", "core"),
                 ("C:\\Users\\u\\MC\\发布库", "release"),
             ]
-            globals()["MARKER_DIR"] = "C:\\Users\\u\\.cache\\skill_gate\\"
+            # v0.16 沙盒收口（真机 Windows 泄漏案根治）：原写假绝对根
+            #   "C:\\Users\\u\\.cache\\skill_gate\\"——POSIX 下 getmtime 把它当 cwd 相对的字面名
+            #   （沙盒内），真机 Windows 下它是**真实盘路径**，夹具与上一份副本留下的
+            #   core.active 会被下一份读到 → W3（core 域）由「拦」翻「放」=同字节两副本一绿一红。
+            #   改相对形状：ntpath/posixpath 两侧都落 cwd(=tmp) 内，宿主无关。
+            globals()["MARKER_DIR"] = ".cache\\skill_gate\\"
             w_write = run(wp("C:\\Users\\u\\.workbuddy\\hooks\\x.py"))
             case("W1 [Win模拟] Write 直写 .workbuddy\\hooks\\ → 拦（旧判据恒放行的负例·反馈#11主病灶）",
                  w_write[0] == 2)
@@ -763,10 +777,12 @@ def self_test():
             #   否则"normcase 归一"只给放行面开门、不给拦截面开门＝不对称漏洞（真机同形状由 CI 腿验）
             case("W9 [v0.15 Win模拟] 大小写变异管辖根 .WORKBUDDY\\hooks\\z.py → 拦（折叠不并拦截面）",
                  run(wp("C:\\Users\\u\\.WORKBUDDY\\hooks\\z.py"))[0] == 2)
-            # 留痕放行：真实文件落在 cwd（=tmp）下字面名 "C:\Users\u\.cache\..."（macOS 合法文件名）
-            _mk = os.path.join(tmp, "C:\\Users\\u\\.cache\\skill_gate")
-            os.makedirs(_mk, exist_ok=True)
-            open(os.path.join(_mk, "core.active"), "w").close()
+            # 留痕放行（v0.16 宿主无关）：标记串与 MARKER_DIR 同形状，落点用**真宿主** os.path 拼，
+            #   POSIX=tmp 下一个含反斜杠的字面文件名 / Windows=tmp\.cache\skill_gate\core.active；
+            #   ⛔用组内 ntpath 拼盘符绝对路径（真机上会写到沙盒外，跨副本泄漏）。
+            _mfull = _old_path.join(tmp, ".cache\\skill_gate\\core.active")
+            os.makedirs(_old_path.dirname(_mfull), exist_ok=True)
+            open(_mfull, "w").close()
             case("W6 [Win模拟] core.active 留痕后同路径 → 放（留痕通道跨端有效）",
                  run(wp("C:\\Users\\u\\MC\\脚本中心\\search_kb.py"))[0] == 0)
             # MUT2：hit_scope 退回旧 `startswith(pre + "/")` 判据 ⇒ W1 同形状必须翻绿
@@ -786,6 +802,19 @@ def self_test():
             globals()["hit_scope"] = _old_hit
             case("MUT2 hit_scope 退回旧 startswith(pre+\"/\") 判据→W1 同形状翻绿（旧判据负例可复现·修复承重）",
                  w_mut[0] == 0)
+            # ── v0.16 沙盒不外溢闸（真机 Windows 泄漏案根治·同字节两副本一绿一红）──
+            # 病根：本组曾把 MARKER_DIR 写成宿主绝对路径 "C:\\Users\\u\\..."。POSIX 下它是 cwd 相对的
+            #   字面名（困在沙盒里），真机 Windows 下它是真实盘路径 ⇒ 夹具种的 core.active 跨副本存活，
+            #   下一份副本的 W3（core 域）读到留痕即放行＝判据翻空（CI run 50046373064 实锤 41/42）。
+            # 闸：夹具生效中的留痕根解析后必须落在本轮 tmp 沙盒内（realpath 防软链伪装）。
+            def _marker_in_sandbox(mdir):
+                ap = _old_path.realpath(_old_path.join(os.getcwd(), mdir.replace("\\", "/")))
+                root = _old_path.realpath(tmp)
+                return ap == root or ap.startswith(root + _old_path.sep)
+            case("W10 [v0.16] Win模拟组留痕根解析后仍在 tmp 沙盒内（不外溢·真机泄漏负例锚）",
+                 _marker_in_sandbox(globals()["MARKER_DIR"]))
+            case("MUT3 留痕根指到沙盒外→W10 同判据翻红（外溢检测有分辨力·非恒真）",
+                 not _marker_in_sandbox(_old_path.dirname(tmp)))
         finally:
             os.path = _old_path
             os.chdir(_old_cwd)
