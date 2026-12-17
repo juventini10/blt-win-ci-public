@@ -20,6 +20,15 @@ except Exception: pass
 #        + core域（2026-12-12 A2·WB端反馈#11补）：脚本中心/ 记忆蓝图/ 记忆规则/
 # Exempt: guard自身 / append_log_entry.py / growth-box scripts/（Skill自有引擎）
 #         + EXEMPT_PATHS（2026-12-12 A2·路径级合法自动写豁免·每条带写入方证据，见证据文件）
+# version: v0.15（2026-12-17 真机 Windows 自测红根治·2.2.39 Loop K1）：
+#   ①P7c 跨端口径修正：原判据 `LOGS/… → 必拦` 把 POSIX 大小写敏感写成通用期望，真机
+#     Windows（normcase 折叠）同形状落进豁免子树返回放行 → 39/40 唯一红。折叠平台上二者是
+#     同一物理目录，放才是正确语义，原判据等于验收"误拦"。改为按 normcase 语义分支断言。
+#   ②补折叠语义负例 W9/P7d：W9（ntpath 模拟·拉丁管辖根 .WORKBUDDY\hooks\ → 拦）经牙齿探针实测
+#     ——把 _is_within 的 normcase 摘掉即失去归属（None→放行形），证明该钉有分辨力、非恒真；
+#     P7d（真实夹具 WORKBUDDY↔workbuddy）按折叠与否分支，把"折叠平台必拦/敏感平台必放"钉成
+#     两侧各唯一的期望。首版候选「脚本中心/SEARCH_KB.PY 恒拦」探针证伪（中文目录名摘掉 normcase
+#     照样绿＝构造性绿·A1 同款病）→ 撤销不占验收位。折叠分支的真机验收落在 Win CI 腿（Mac 侧不可达）。
 # version: v0.13（2026-12-12 WB端2.2.36反馈#11/#12根治·guards阶段）：
 #   ①跨端前缀判据根治：hit_scope 原判据 `ap.startswith(pre + "/")` 在 Windows 恒假
 #     （os.path.realpath 出反斜杠 vs 硬拼正斜杠）⇒ 写入门卫对管辖目录内写入自装机起
@@ -653,8 +662,14 @@ def self_test():
         case("P7b [P2-1] 正例：logs/子目录/a.log 直写→放（豁免子树含子层）",
              run(wp(os.path.join(_logs_sub, "a.log")))[0] == 0)
         _upper = os.path.join(core_dirs["脚本中心"], "LOGS", "runtime", "u.log")
-        case("P7c [P2-1] POSIX 大小写敏感：LOGS/… 与豁免子树不同目录→正常拦（防 UPPER 侧信道）",
-             run(wp(_upper))[0] == 2)  # Windows normcase 小写语义的可用性验证=真机验收（ntpath 形态）
+        # v0.15（真机 Windows run#80 唯一红 39/40）：原判据把「LOGS≠logs」写死成跨平台通用期望，
+        #   但 normcase 折叠的平台上二者是同一物理目录，落进豁免子树→放行才是正确语义，
+        #   断言必拦＝把误拦当验收。期望按 normcase 语义分支，两侧各自唯一（⛔不写"或"兜底）。
+        _case_folds = os.path.normcase("A") != "A"
+        case("P7c [P2-1·v0.15] 大小写变异豁免目录：折叠平台→放（同一物理目录，⛔误拦）/ 恒等平台→拦",
+             run(wp(_upper))[0] == (0 if _case_folds else 2))
+        case("P7d [v0.15] 大小写变异管辖根 WORKBUDDY↔workbuddy：折叠平台→拦（同一物理目录，⛔侧信道）/ 恒等平台→放（确属不同目录）",
+             run(wp(os.path.join(tmp, "WORKBUDDY", "hooks", "z.py")))[0] == (2 if _case_folds else 0))
         # ── v0.14 P1-2：overlay 用户补丁位路径级豁免（cfg 根=HOME/.workbuddy 形态）──
         globals()["HOME"] = scopes["workbuddy"]  # W7/W8：豁免子树 HOME 随夹具重指
         _ovlay = os.path.join(scopes["workbuddy"], "doenglingz", "overlay", "MC", "脚本中心")
@@ -744,6 +759,10 @@ def self_test():
                  run(bp("cp C:\\tmp\\x.py C:\\Users\\u\\.workbuddy\\hooks\\y.py"))[0] == 2)
             case("W5 [Win模拟] Bash cp 引号内 C:/ 正斜杠盘符路径 → 拦",
                  run(bp('cp "C:/tmp/x.py" "C:\\Users\\u\\.workbuddy\\hooks\\y2.py"'))[0] == 2)
+            # v0.15：折叠语义的侧信道负例——管辖根写成大小写变异（.WORKBUDDY）必须仍拦，
+            #   否则"normcase 归一"只给放行面开门、不给拦截面开门＝不对称漏洞（真机同形状由 CI 腿验）
+            case("W9 [v0.15 Win模拟] 大小写变异管辖根 .WORKBUDDY\\hooks\\z.py → 拦（折叠不并拦截面）",
+                 run(wp("C:\\Users\\u\\.WORKBUDDY\\hooks\\z.py"))[0] == 2)
             # 留痕放行：真实文件落在 cwd（=tmp）下字面名 "C:\Users\u\.cache\..."（macOS 合法文件名）
             _mk = os.path.join(tmp, "C:\\Users\\u\\.cache\\skill_gate")
             os.makedirs(_mk, exist_ok=True)

@@ -2,6 +2,14 @@
 # -*- coding: utf-8 -*-
 """privacy_audit.py —— 「给用户的东西」分层隐私审计
 
+## 权威口径（2026-12-17·2.2.39 Loop G2 合账·二选一取"显式登记"支）
+
+本件＝**作者侧软提示·非出包闸**：不随包分发（zip 内 0 命中）、不进出包链、不参与发布判定。
+出包隐私的权威尺＝`generate_release.py` 已接线的隐私守卫 **1-9b**（＋`pkg_cleanliness_check`）。
+两把尺对同一包面结论不一致时以接线尺为准；本件的 ❌ 只是"值得看一眼"的线索，⛔当发布依据。
+理由：把白名单再接一份进本件＝同一豁免口径两处维护（第二本账），而本件没有消费者——
+     真正的闸已在出包链里。故按派单卡 §五 取"显式声明非出包闸"，不取"接同一白名单"。
+
 ## 为什么要另立一道（而不是只靠 pkg_cleanliness_check）
 
 `pkg_cleanliness_check.py` 查的是**发布卫生**（私人称呼 / 用户名 / .bak / 临时残留）——
@@ -65,6 +73,19 @@ SIG = {
 #    出现在"⛔ 不要这样写"的规范条文里、或脱敏脚本的**检测模式**里。
 #    把它们当命中 ⇒ 判据恒红 ⇒ 永远红的判据等于没有判据（台账 §1.2 恒真的反面）。
 _ABS = r"/(?:Users|home)/[^/\s\"'）)`+]+|C:\\\\Users\\\\[^\\\s\"'）)`+]*"
+# G1 补口（2026-12-17·2.2.39 Loop 派单卡 §四）：临时根此前**完全不检**——同版本号第三切作废
+#   的真事故就是路由夹具带着作者机 `/var/folders` 哈希段出厂（可反查构建机），而这把尺报"全绿"。
+#   两态判据，防"125 文件齐红"式误伤（恒红的判据＝没有判据）：
+#     · /var/folders 与 /private/var/folders＝macOS 每用户沙盒临时根，出现即指纹 ⇒ 必红；
+#     · /tmp 与 /var/tmp＝通用运行根，仅当段名带生成痕迹（含数字尾巴 或 mktemp 模板 X{2,}）才红。
+# ⚠️ 不写 `^`：牙测实证（2026-12-17 沙箱反例）真事故形态是路径**嵌在句中**
+#   （`日志在 /private/var/folders/t9/…/T/x 里`），带行首锚 ⇒ finditer 只认整串第 0 位 ⇒ 判据恒放=没牙。
+_TMP_ROOT = r"(?:/private)?/var/folders/[^/\s\"'）)`+]+(?:/[^/\s\"'）)`+]+)?|"
+_TMP_GEN = r"/(?:var/)?tmp/[^/\s\"'）)`+]*?(?:\d|X{2,})[^/\s\"'）)`+]*"
+TEMP_RE = re.compile(_TMP_ROOT + _TMP_GEN)
+# 过程性历史账与检测器自身的正则字面：路径出现在"记账/模式串"里不是泄漏
+_TEMP_ALLOW = {"CHANGELOG.md", "hermes_transform_gate.py", "platform_compat.py",
+               "privacy_audit.py"}
 PLACEHOLDER = re.compile(r"^(?:x+|…+|<[^>]*>|\{[^}]*\}|\$\{[^}]*\}|%s|用户名|USER|xxx+|\.\.\.)$", re.I)
 ABS_RE = re.compile("(?:%s)" % _ABS)
 ABS_HITS = None      # 由 filter_abs 填充
@@ -165,6 +186,10 @@ def scan_one(path, cls):
             if not user or PLACEHOLDER.match(user):
                 continue                          # 占位符 ⇒ 跳过
             hits.append(("4-本机绝对路径", 1, m.group(0)[:36]))
+    if ("4-本机绝对路径" not in ALLOW.get(cls, set())
+            and os.path.basename(str(path)) not in _TEMP_ALLOW):
+        for m in TEMP_RE.finditer(raw):
+            hits.append(("4-本机绝对路径·临时根", 1, m.group(0)[:44]))
     if "5-作者工作记录" not in ALLOW.get(cls, set()):
         for m in WORK_RE.finditer(raw):
             hits.append(("5-作者工作记录", 1, m.group(0)[:40]))
@@ -174,7 +199,44 @@ def scan_one(path, cls):
     return hits
 
 
+def _self_test() -> int:
+    """G1 判据夹具（2026-12-17）：正例必红·通用名必放·占位符必放——三向缺一即判据失真。
+    只测模式串本身（⛔不碰真树、不建临时文件），因此可直接进 CI/复跑。"""
+    def _abs(s):
+        for m in ABS_RE.finditer(s):
+            seg = m.group(0)
+            user = seg.split("\\")[-1] if "\\" in seg else seg.rstrip("/").split("/")[-1]
+            if user and not PLACEHOLDER.match(user):
+                return True
+        return False
+    def _tmp(s):
+        return bool(TEMP_RE.search(s))
+    rows = [
+        ("作者真路径 → 红", "[记忆共享中心]/x.py", _abs, True),
+        ("占位符 /Users/xxx → 放（⛔恒红）", "/Users/xxx/个人AI档案/x.py", _abs, False),
+        ("macOS 沙盒临时根 → 红", "/private/var/folders/t9/ab12cd34gn/T/x", _tmp, True),
+        ("无 private 前缀同形 → 红", "/var/folders/t9/ab12cd34gn/T/y", _tmp, True),
+        ("mktemp 模板尾巴 → 红", "/tmp/osmeta_live.XXXX/mc/", _tmp, True),
+        ("含数字生成临时名 → 红", "/tmp/c14-hj_iqadf", _tmp, True),
+        # 牙测补形（2026-12-17）：沙箱反例证明「行中嵌入」才是出厂真形态，⛔只测行首=假绿夹具
+        ("沙盒路径嵌在句中 → 红", 'log_path = "/private/var/folders/t9/ab12cd34gn/T/openclaw/x.log"', _tmp, True),
+        ("沙盒路径在 Python 字符串内 → 红", "TMP = '/var/folders/t9/ab12cd34gn/T/y'", _tmp, True),
+        ("通用运行名 → 放（⛔误红 125 件）", "/tmp/openclaw/openclaw-x.log", _tmp, False),
+        ("通用心跳名 → 放", "/tmp/guard-heartbeat-memoryamber.txt", _tmp, False),
+        ("通用状态文件 → 放", "/tmp/doenglingz_guard_state.json", _tmp, False),
+    ]
+    bad = 0
+    for name, s, fn, want in rows:
+        got = fn(s)
+        print("  %s %s（样例 %s）" % ("✅" if got == want else "❌", name, s[:44]))
+        bad += 0 if got == want else 1
+    print("自测结果: %d/%d 通过" % (len(rows) - bad, len(rows)))
+    return 1 if bad else 0
+
+
 def main() -> int:
+    if "--self-test" in sys.argv or "--selftest" in sys.argv:
+        return _self_test()          # G1 夹具（判据三向自证·不进真树）
     ap = argparse.ArgumentParser()
     ap.add_argument("--pkg-root", default=PKG)
     ap.add_argument("--json", action="store_true")
