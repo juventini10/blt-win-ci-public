@@ -51,7 +51,7 @@ except Exception: pass
 #   + 变异自证（marker_fresh 整路置真 → N1 同形状必须翻绿=绿来自判据非恒真·§3.9）。
 #   夹具全临时目录隔离（SCOPES/MARKER_DIR/PKG_* 重指·finally 还原），⛔不碰真管辖目录；
 #   入口接 --selftest（探针词保持无连字形）与 --self-test 双拼写。
-# version: v0.10（2026-10-17 Qoder CN端·包面写门禁：写 布洛陀-全平台安装包/ 需锁周期认领·FREE硬拦引导acquire·release目睹清账·--claim-package-lock·负例夹具8/8·LRN-20261017-01机制化）
+# version: v0.10（2026-10-17 Qoder CN端·包面写门禁：写 布洛陀-多平台安装包/ 需锁周期认领·FREE硬拦引导acquire·release目睹清账·--claim-package-lock·负例夹具8/8·LRN-20261017-01机制化）
 #   ⚠️ 上行「负例夹具 8/8」宣称与实态不符（2026-10-26 tiger5325 issue#7 实证=pass 空桩）——
 #   v0.11 已补真实夹具，宣称面与代码一致；历史行保留作教训锚（注释宣称的覆盖面必须与代码一致）。
 #   原 v0.9.1（2026-10-10 Qoder CN端·heredoc 假红根治：WRITE_FEATURES 剔 `<<`——
@@ -188,10 +188,10 @@ def _exempt_subtrees():
 
 # ── v0.10 包面写门禁（2026-10-17·LRN-20261017-01 机制化·小卡=待完成工作/包面写门禁-session认领机制）──
 # 病根：release marker 全局共享（touch 一次 4h 内任何同端窗可写包）——10:44 撞锁案的机制面缺口。
-# 判据：写 布洛陀-全平台安装包/ 必须「锁周期认领」——当前 holder ts ∈ claimed 账本。
+# 判据：写 布洛陀-多平台安装包/ 必须「锁周期认领」——当前 holder ts ∈ claimed 账本。
 # 认领=python3 <本件> --claim-package-lock（FREE 拒绝并转述 acquire 引导；同端二次 acquire=REFUSED→闯入窗物理劝退·排队）。
 # release 被目睹→清账（锁周期闭合下轮重认领）。acquire/release 命令本身恒放行（⛔不拦锁操作防自锁）。
-PKG_ROOT = os.path.join(_MC, "发布库", "五层记忆系统", "布洛陀-全平台安装包")
+PKG_ROOT = os.path.join(_MC, "发布库", "五层记忆系统", "布洛陀-多平台安装包")
 PKG_HOLDER = os.path.join(PKG_ROOT, ".package-lock", "holder")
 PKG_CLAIMED = os.path.join(MARKER_DIR, "pkg_lock_claimed.json")
 

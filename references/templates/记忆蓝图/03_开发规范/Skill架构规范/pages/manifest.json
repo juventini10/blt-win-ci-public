@@ -1,0 +1,185 @@
+{
+  "spec_version": "v6.2.6",
+  "kernel": {
+    "file": "Skill架构规范.md",
+    "lines": 183,
+    "bytes": 11919,
+    "sha256": "13b268a0952c042c639532fecdf6e8b2a97999dbcf2c476b8e64fd485bc8b8ae"
+  },
+  "pages": [
+    {
+      "file": "pages/01-poka-yoke.md",
+      "title": "Poka-Yoke 防错哲学",
+      "purpose": "为什么先想防误、再想防错；三大方法如何在 Skill 设计里落地。",
+      "read_when": [
+        "设计新机制",
+        "评审检查/门禁/锁是否用错了层",
+        "解释为什么不要用检测兜底"
+      ],
+      "not_for": [
+        "只查 YAML 字段",
+        "只填模板"
+      ],
+      "source_sections": [
+        "原 §一 1.1"
+      ],
+      "bytes": 16277,
+      "sha256": "d76be6370c6a79b578873d6eece68b3cd767fbed21c5a38311513cd620174f9d"
+    },
+    {
+      "file": "pages/02-scoring-and-contracts.md",
+      "title": "评分、契约与设计原则",
+      "purpose": "评分是什么、四层契约怎么定、六条设计原则怎么用。",
+      "read_when": [
+        "设计 S 级 Skill 的契约",
+        "解释评分为什么这样扣",
+        "评审 Alternatives/证据要求"
+      ],
+      "not_for": [
+        "只写执行步骤",
+        "只查字段"
+      ],
+      "source_sections": [
+        "原 §一 1.2-1.4"
+      ],
+      "bytes": 17680,
+      "sha256": "ce5a6ced8ebf6639065b28fa9f2e9d5a011bc9ed370d83be15ed2774d8e05ee7"
+    },
+    {
+      "file": "pages/03-layering-and-format.md",
+      "title": "分层、正文格式与升级路径",
+      "purpose": "L1/L2/L3 各要什么、正文开头怎么排、怎么逐级升级。",
+      "read_when": [
+        "写或改 SKILL.md",
+        "判断 Skill 属于哪一层",
+        "从 L1 升到 L2/L3"
+      ],
+      "not_for": [
+        "设计全新 Skill 的流程",
+        "T5 安全测试"
+      ],
+      "source_sections": [
+        "原 §一 1.5-1.8"
+      ],
+      "bytes": 11490,
+      "sha256": "02ff05fce71e0e8accb88a370862da1aed24b514ada10f5ec1044b841f4e10bf"
+    },
+    {
+      "file": "pages/04-design-workflow.md",
+      "title": "从 0 设计 Skill 的工作流",
+      "purpose": "Step 0 到落地的顺序、机制选配矩阵、评估判据登记。",
+      "read_when": [
+        "新建 Skill",
+        "决定该不该做",
+        "选锁/熔断/检查点"
+      ],
+      "not_for": [
+        "只查反模式",
+        "只做安全测试"
+      ],
+      "source_sections": [
+        "原 §二 2.1-2.2a"
+      ],
+      "bytes": 14502,
+      "sha256": "8c1bbdd61289ec79bd874e56cf366cbd4b39d817c9ac04c50c9352513218f0cb"
+    },
+    {
+      "file": "pages/05-antipatterns-and-examples.md",
+      "title": "反模式、未决标记与 S 级范例",
+      "purpose": "别踩哪些坑、未决项怎么标、一个 S 级 Skill 长什么样；附多 Agent 协作四原则。",
+      "read_when": [
+        "评审现有 Skill",
+        "设计前做反模式自检",
+        "需要 S 级完整范例"
+      ],
+      "not_for": [
+        "只查字段",
+        "只做 T5"
+      ],
+      "source_sections": [
+        "原 §二 2.3-2.5",
+        "原 §二附C"
+      ],
+      "bytes": 26327,
+      "sha256": "301b1afaffffcc508fbbfe457ab06c609b2c4707f13e3338f9cd367c1f7750b8"
+    },
+    {
+      "file": "pages/06-t5-adversarial.md",
+      "title": "T5 对抗性测试与防御声明",
+      "purpose": "T5 怎么测、攻击面怎么判、11 条声明怎么写。",
+      "read_when": [
+        "S 级 Skill",
+        "安全评审",
+        "被要求补 T5 声明"
+      ],
+      "not_for": [
+        "普通 L1/L2 Skill",
+        "只查字段"
+      ],
+      "source_sections": [
+        "原 §二附、二附A/B",
+        "原 T5 防御声明模板"
+      ],
+      "bytes": 11704,
+      "sha256": "5c1a8d427d5252322caa7d4c65383824dae7cff18faa876e1c5be3bff3cc143c"
+    },
+    {
+      "file": "pages/07-feedback-rules.md",
+      "title": "成长箱反哺补充规则",
+      "purpose": "已经踩过的坑沉淀成的硬规则，按主题查阅。",
+      "read_when": [
+        "复盘",
+        "遇到已知坑",
+        "评审时发现似曾相识的问题"
+      ],
+      "not_for": [
+        "第一次设计 Skill（先读 04）",
+        "查字段"
+      ],
+      "source_sections": [
+        "原 §十一",
+        "原快速索引末尾的功能判据"
+      ],
+      "bytes": 22751,
+      "sha256": "ab1fcd6cbe73ccfd38cabb829031ef83212efa4d0bbb80b13a3f2c86d7bae1ab"
+    },
+    {
+      "file": "pages/08-progressive-loading.md",
+      "title": "渐进式加载：内核 + 页表 + 回执",
+      "purpose": "大 Skill 怎么瘦身而不丢条款；三件套的物理判据与迁移纪律。",
+      "read_when": [
+        "Skill 文件过大",
+        "做微内核改造",
+        "设计 pages/manifest"
+      ],
+      "not_for": [
+        "普通小 Skill",
+        "只查字段"
+      ],
+      "source_sections": [
+        "原 §十二"
+      ],
+      "bytes": 5019,
+      "sha256": "96c0be0f90352bc582d8ebfa23b9affde2049c3a4bd36f2cc3b4cc3d3ed40ea6"
+    },
+    {
+      "file": "pages/09-orchestration.md",
+      "title": "编排律：注意力位置与机检",
+      "purpose": "合同放哪、指路牌怎么立、迁移怎么不半吊子。",
+      "read_when": [
+        "重排 Skill 正文",
+        "做渐进式加载后的布局",
+        "写结构闸"
+      ],
+      "not_for": [
+        "只改条款内容",
+        "不涉及布局"
+      ],
+      "source_sections": [
+        "原 §十三"
+      ],
+      "bytes": 17227,
+      "sha256": "6a787858a440032836c1d9ae8a33fab978fcdfbe9f32b6e92ac8f9df349c61c8"
+    }
+  ]
+}
