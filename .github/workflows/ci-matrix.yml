@@ -262,3 +262,18 @@ jobs:
           if ($pr.ExitCode -ne 0) { throw "探针脚本非零退出 rc=$($pr.ExitCode) : $got" }  # 先分夹具病/产品病；用 $pr.ExitCode 不用 $LASTEXITCODE（后者会被前面 Get-Command 等覆盖）
           if ($got -notmatch "GOT:你好") { throw "中文往返失败（疑 GBK 解码）: $got" }
           Write-Host "OK 中文 stdin UTF-8 往返有证"
+
+  win-guard-selftest:
+    name: Windows 真机守卫自测（issue#10 补证腿·非 ntpath 模拟）
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: skill_write_gate_guard --selftest（真机 Windows·两份随包实体各自跑）
+        shell: pwsh
+        run: |
+          foreach ($f in @("references\hooks\skill_write_gate_guard.py","references\scripts\skill_write_gate_guard.py")) {
+            if (-not (Test-Path $f)) { Write-Host "RED 随包件缺失: $f （⛔静默跳过=假绿）"; exit 1 }
+            python $f --selftest
+            if ($LASTEXITCODE -ne 0) { Write-Host "RED $f --selftest rc=$LASTEXITCODE（真机 Windows 未过）"; exit 1 }
+            Write-Host "OK $f --selftest rc=0"
+          }
