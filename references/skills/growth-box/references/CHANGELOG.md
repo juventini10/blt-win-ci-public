@@ -11,6 +11,8 @@
 - **补丁（12-14·Qoder Desktop·自测腐烂根治·末笔生效）**：`scripts/ironlaw_audit.py` v1.0→v1.1——12-01 出厂的 --selftest 把当天活体读数当恒真判据（锚写死 `date(2026, 11, 30)`，再断言 铁律-003/020/021/022 ∈ due 集合），四条 12 月续期后集合换血，12-14 实跑 rc=1。这不是回归而是仪器自身腐烂（PAT-092 亚型）。根治＝判据与读数分离：窗口判据抽成纯函数 `in_window(due, anchor, days)`（无戳恒在窗内＝「补戳」对象，不被天数裁），table() 改调它（单一住所）；活体只断结构不变量（L1 条数下限 ≥44·L2 ttl/due 互证＋铁律-009 占位识别·L3 窗口单调），确定性判据走固定锚夹具精确集合（L4 {A,B,C,E}/0天窗{A,E}·L5 判别力）＋L6 变异钉（`<=`→`<` 边界日 C 必翻出窗外）＋L7 源针（窗口比较式唯一命中 1·旧「x["due"] - date(」形态零命中，防硬编码锚回潮；针串拼接书写防自测字面自撞）。实测：--selftest 7/7；行为等价 A/B 8 组（days=30/0/365/7 × --due/--check）新旧输出含 rc 全等，取证 `脚本中心/logs/ironlaw-ab-20261214.txt`。SKILL 版本不变。
 - **补丁（12-14·Qoder Desktop·模板版本行对账）**：`references/错误记录模板.md` v2.5→v2.6——12-04 commit `96fd85f7e` 把 Logged 字段语义改为「记入时刻」时只改正文未抬 footer，而 `growth_box_schema_check.py` 依据行长期引用「Logged 字段说明 v2.6」＝文件内零命中的幽灵锚点（`grep -n "v2\.6"` 命中 0 实测）。本次补抬版本行并注记"补记"来源，使判据引用与声明面同时成立。SKILL 版本不变。
 
+- **补丁（12-17·Qoder Desktop·依赖闸吃 author-QA 排外名单·末笔生效）**：`scripts/run.sh` v1.7→v1.8——12-14 把 run.sh / live_corpus_schema_check.py / version_parity_check.py 三件作者侧 QA 从 frontmatter dependencies 摘下（声明面≡分发面）后，依赖闸仍拿「dependencies ≡ scripts 全盘」硬比，把三件排外件误报 `盘未登记` ⇒ run.sh FAIL。现依赖闸改读同源登记表 `开发工具/buluotuo-release-sync/author-qa-exclude.json`（`skill=growth-box && path=scripts/*`）从磁盘全集剔除（未找到/装载失败显形告警，不静默）；三件仍不进 dependencies（端用户机器无此件）。SKILL 版本不变。
+
 ### v4.20.1 — 2026-11-29（机检入口快路径＋C6 去重执行＋抗体极性根治）
 
 - **顶层帮助**：`scripts/run.sh` v1.6→v1.7，新增 `--help` 快路径，避免脚本家族体检误跑全闸并超时。
