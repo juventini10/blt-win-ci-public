@@ -264,6 +264,19 @@ jobs:
             if ($case -eq "pos") {
               if ($chkRc -ne 0) { throw "K2 真机红：装机态页指纹非三方一致（用户首次自检即吃🔴）$chk" }
               if ($lossy) { throw "K2 E1 真机红：零改动二次装被判成本机改动（派生件误判·损失清单撒谎）" }
+              # K7 真机尺（2026-12-18）：安装器落盘的文本件⛔含 CRLF。旧实现走
+              # open(p,"w",encoding="utf-8")，Win 文本模式把 \n 翻成 \r\n ⇒ 落盘字节≠包内字节
+              # ⇒ 下轮升级整树被判"本机改动"（真机实测 (82,0,82)＋82 份备份，Mac 全绿测不出）。
+              # 此处直接验字节，红因不靠损失清单间接推断。
+              foreach ($f in @("SKILL.md", "references\CHANGELOG.md")) {
+                $bp = Join-Path $landed $f
+                if (-not (Test-Path $bp)) { throw "K7 真机腿夹具无对象（落盘缺 $f·本绿不可信）" }
+                $b = [System.IO.File]::ReadAllBytes($bp)
+                $crlf = $false
+                for ($i = 0; $i -lt ($b.Length - 1); $i++) { if ($b[$i] -eq 13 -and $b[$i + 1] -eq 10) { $crlf = $true; break } }
+                Write-Host "DIAG-K7 file=$f bytes=$($b.Length) crlf=$crlf"
+                if ($crlf) { throw "K7 真机红：Windows 落盘含 CRLF（换行翻译未锁死＝下轮升级整树误判本机改动）$f" }
+              }
             }
             if ($case -eq "norej") {
               # 红因必须是页指纹漂移本身，⛔接受 make_manifest 自身崩溃造成的 rc≠0（假牙）
