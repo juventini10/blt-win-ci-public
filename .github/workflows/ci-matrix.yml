@@ -277,3 +277,44 @@ jobs:
             if ($LASTEXITCODE -ne 0) { Write-Host "RED $f --selftest rc=$LASTEXITCODE（真机 Windows 未过）"; exit 1 }
             Write-Host "OK $f --selftest rc=0"
           }
+
+  spec-gate-ps1:
+    name: Windows 真机 Stop 钩行为腿（2.2.40 Loop K6 根治·双引擎·非 Mac 模拟）
+    # 依据 #C0451「开发态测绿不等于交付态绿·发布前须目标 OS 真机对账」：
+    #   K6 修的 spec_gate_stophook.ps1 是 Windows 出货件，Mac 侧 PSCore 跑绿只算候选证据。
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 三面同源对等（.sh/.ps1 逐面 sha256 一致·缺面即红⛔静默跳过）
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          foreach ($ext in @("sh","ps1")) {
+            $faces = @("references\hooks","references\scripts","references\digital-twin\devtools") |
+              ForEach-Object { Join-Path $_ "spec_gate_stophook.$ext" }
+            $hashes = @()
+            foreach ($f in $faces) {
+              if (-not (Test-Path $f)) { Write-Host "RED 随包面缺失: $f" -ForegroundColor Red; exit 1 }
+              $hashes += (Get-FileHash -Algorithm SHA256 -LiteralPath $f).Hash
+            }
+            if (($hashes | Select-Object -Unique).Count -ne 1) {
+              Write-Host "RED $ext 三面内容不一致：$($hashes -join ' / ')" -ForegroundColor Red; exit 1
+            }
+            Write-Host "OK $ext 三面同源 sha=$($hashes[0].Substring(0,16))"
+          }
+          # K6 坏形态回归闸：装机态派生页表 ⛔跨机投影，⛔随包 references/CHANGELOG.md
+          foreach ($bad in @("references\templates\记忆蓝图\03_开发规范\Skill架构规范\pages\manifest.json",
+                             "references\templates\记忆蓝图\03_开发规范\Skill架构规范\references\CHANGELOG.md")) {
+            if (Test-Path $bad) { Write-Host "RED K6 坏形态复活: $bad" -ForegroundColor Red; exit 1 }
+            Write-Host "OK 坏形态不随包: $bad"
+          }
+      - name: spec_gate_stophook.ps1 行为腿 6 例（真机 Windows · PowerShell 7）
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File tests\test_ps1_seed_twin.ps1 -Source "references\hooks\spec_gate_stophook.ps1" -Engine pwsh
+          if ($LASTEXITCODE -ne 0) { Write-Host "RED ps1 行为腿(PS7) rc=$LASTEXITCODE" -ForegroundColor Red; exit 1 }
+      - name: spec_gate_stophook.ps1 行为腿 6 例（真机 Windows · Windows PowerShell 5.1）
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File tests\test_ps1_seed_twin.ps1 -Source "references\hooks\spec_gate_stophook.ps1" -Engine powershell
+          if ($LASTEXITCODE -ne 0) { Write-Host "RED ps1 行为腿(5.1) rc=$LASTEXITCODE" -ForegroundColor Red; exit 1 }

@@ -35,6 +35,17 @@
 
 <!-- LAST-PUBLISHED: 2.2.38 (GitHub release v2.2.38 · 2026-12-12 · tag v2.2.38 · asset Buluotuo-AllPlatform-V2.2.38.zip（11,390,450 B · sha256 375f49771f9451cb99479ff7ad6322e8446571a91b4825be872501ec04f31d81）· 判据源=GitHub 分发仓 release 列表（发布侧实查）。本行由发布侧在每次对外发布时上移（写发布 Loop 的封口清单·G 路径报告必核该行与 GitHub 实况一致，不一致=红）。消费方=INSTALL Step -0.9 第6点「本次更新了什么」抽取区间：本行版本段(不含)→顶段(含)。） -->
 
+## [2.2.40] — 2026-12-17
+
+### 修复（2026-12-17 · Antigravity 对话标题命名三层收口 · ⛔未发布——LAST-PUBLISHED 仍 2.2.38）
+
+- **用户手改标题保护闸门（A/B/C）**：`antigravity_title_namer.py` 三分档——已是本产线形状 → `already-named-hook`；老会话续用（判据＝宿主 `state.summary` 的首轮原话与本轮 prompt 不同源）→ `resumed-skip`；两者均零改动交还用户标题，只有真首轮才夺回宿主自动摘要标题（`named`）。旧令牌 `user-title-exists`（"只要有标题就不动"，会漏掉宿主自动标题）已在运行态面清零。selftest 8/8：第 6 例＝用户手改标题的续用会话存活，第 7 例＝宿主预填同名 summary 的真首轮仍正常改名。
+- **命名腿移出首屏阻塞墙（D）**：`antigravity_hook_adapter.py` v1.53 起把命名器改为 detached 起跑（posix `start_new_session` / Windows `DETACHED_PROCESS|CREATE_NEW_PROCESS_GROUP`），不再占 PreInvocation 的并发 barrier——barrier 收集口径是 `max(子进程)`，命名腿不产出注入内容却能在 LS 冷调时把首屏墙拉到 11s+。结论落 `agy_title_results/` 结果台账（原子 temp+rename，conv id 白名单 `^[A-Za-z0-9_-]{1,64}$` 防路径注入），下一轮整目录改名认领并回显进 `stats`。实测：假 LS `GetConversation` 强制 sleep 6s 时首轮墙 571ms/1080ms，台账 `ms=6025 reason=named` 于下一轮显形、标题写入成功（"不等但回报"）。判据源：592 轮 `agy_hook_adapter.jsonl` 里命名腿 critical-path 命中 0 次。
+- **形状判据下沉唯一真源（E）**：`session_title_utils.py` v0.5.0→v0.6.0 新增 `is_hook_title()`，namer 删除本地 `_HOOK_TITLE_RE` 副本（一份判据两处定义＝改一处漂一处）；stu<0.6 时 namer 以独立令牌 `stu-missing-predicate` 显形，⛔让版本缺口伪装成 `ls-err` 服务故障。
+- **随包公共原语三账对齐**：包面 `references/scripts/` 与 `adapters/antigravity/hooks/` 两份投影停在 v0.5.0（其原体＝`技能配置/session-title-namer/scripts/session_title_utils.py`，SKILL.md 已声明 0.6.0 而脚本未跟上）⇒ 装机态 namer v1.2 调 `stu.is_hook_title` 会命中缺件、标题功能整体失效。现唯一源升 v0.6.0（源侧提交 530e82320），包面四份投影复核全部 v0.6.0。
+- **验证**：`session_title_utils.py --self-test` 15 例（含 6 例形状断言）全绿；`antigravity_title_namer.py --selftest` 8/8；`antigravity_hook_adapter.py --selftest`（SessionStart/PreInvocation 并发与降级/PostToolUse/Stop 11-hook 链）绿；detached 端到端夹具（假 LS＋临时 cache，⛔不写真档案）跑通"起跑不占墙 → 台账落件 → 次轮认领"。
+- **遗留（本批未做）**：运行态件尚未回写 git 源树（`~/Five-layer-memory-system` 仍在 release/2.2.38 线，2.2.39 增量亦未并入）；tag/push/发布待 Loop 通过＋用户明确授权后执行。归属与实测台账见 `自定义层/待完成工作/2026-12-17-Antigravity标题命名C路线-派单卡.md`（用户 18:30 拍板「1、c；2、40」，20:20 令「进包编40版本」）。
+
 ## [2.2.39] — 2026-12-12
 
 ### 同步（2026-12-14 · 引用台账闭环与 6 端触发采集同步·⛔未发布——LAST-PUBLISHED 仍 2.2.38）
@@ -79,7 +90,8 @@
 
 - **`skill_write_gate_guard.py` v0.13→v0.15（源侧 `脚本中心/守卫/`，投影三面 `references/hooks`+`references/scripts`+`references/digital-twin/devtools`）**：病根＝`--selftest` 的 P7c 夹具把「`LOGS` ≠ `logs`」这条 **POSIX 大小写敏感语义**写成了跨平台通用期望。真机 Windows（CI run `50035901851`／job `154245325412`）唯一红 39/40——折叠平台上二者是同一物理目录，落进豁免子树返回放行才是正确语义，原断言等于验收"误拦"。改：期望按 `os.path.normcase` 语义分支（折叠→放／恒定→拦，两侧各自唯一，⛔"或"兜底）。
 - **补有牙负例 W9/P7d**：W9（ntpath 模拟·大小写变异管辖根 `.WORKBUDDY\hooks\` → 拦）、P7d（真实夹具 `WORKBUDDY`↔`workbuddy` 按折叠与否分支）。牙齿探针实测——强制折叠变异 ⇒ P7c+P7d 红；摘掉 `normcase` 变异 ⇒ 仅 W9 红（其余 41 条不受扰）⇒ 新钉非恒真。首版候选「`脚本中心/SEARCH_KB.PY` 恒拦」探针证伪（中文目录名摘掉 normcase 照样绿＝构造性绿）已撤销。
-- **对用户的影响边界（如实）**：`--selftest` 不在装机链与 `verify.sh` 判定面内，Windows 端运行态行为零变更（其余 39 条真机全绿，含 W1-W6 与 N15 穿越族）；红只在用户手动跑自测时显形为 39/40。Mac 侧复跑 **42/42 rc=0**（三份包内实体各自跑）。
+- **对用户的影响边界（如实）**：`--selftest` 不在装机链与 `verify.sh` 判定面内，Windows 端运行态行为零变更（其余 39 条真机全绿，含 W1-W6 与 N15 穿越族）；红只在用户手动跑自测时显形为 39/40。Mac 侧复跑 **42/42 rc=0**（三份包内实体各自跑·该读数为 v0.15 态，v0.16 起为 44/44，见下条）。
+- **v0.15→v0.16 追加根治：自测沙盒外溢（同日起第二层，K1 至此才算闭环）**：第 8 切真机 Windows（CI run `50046373064`）实测**同一份字节的两份包内副本一绿一红**——`references\hooks` rc=0、`references\scripts` rc=1（`41/42`），唯一红 `W3 Write 直写 <记忆中心>\脚本中心\（core）→ 拦`。病根＝`--selftest` 的 Win 模拟组用假绝对根 `C:\Users\u\.cache\skill_gate\` 拼留痕落点，而 `ntpath.join(tmp, "C:\\...")` 见绝对盘符会**丢弃 tmp 前缀**⇒ 留痕文件写在真实盘（沙盒外）；第一份副本跑完在盘上留下 `core.active`，第二份副本读到 TTL 内的新鲜标记 ⇒ 走「留痕放行」分支＝W3 由「拦」翻「放」。机械对照取证：`ntpath.join(tmp,"C:\\Users\\u\\.cache\\skill_gate")` → `C:\Users\u\.cache\skill_gate`（不在 tmp 下），`posixpath.join` 同参 → 拼成沙盒内字面名——**故 Mac 侧 42/42 是宿主假绿，只有真机 Windows 显形**。改＝留痕根改相对形状（两侧都落 `cwd`＝tmp 沙盒内）＋留痕落点改用真宿主 `os.path` 拼；新增容器腿 **W10**（留痕根解析后必须仍在沙盒内）＋ **MUT3** 变异负例（把留痕根指向沙盒外 ⇒ W10 同判据当场翻红，证该腿非恒真）。⛔动运行态判据——本轮红是仪器沙盒，拦截面零改动。Mac 复跑三份包内实体各自 **44/44 rc=0**；同字节双副本真机同 job 复验由 Win CI 腿承担。回滚点＝`记忆琥珀/守卫真机泄漏根治-20261217/skill_write_gate_guard.py.改前`（sha256 前12 `efdce5e97935`，cmp 一致）。
 
 ### 修复（2026-12-17 · 2.2.39 Loop K4/G4 根治：出包执行位＋面板假缺 · ⛔未发布——LAST-PUBLISHED 仍 2.2.38）
 
@@ -93,6 +105,19 @@
 - **牙测双向实证（本轮真跑）**：夹具 5/5 rc=0（正例必红·兄弟件必放·历史账必放·未登记名必放·散文必放）；**活体负例**拿第 6 切 zip（含改前注释）跑 ⇒ `failures=1 · package_lock.sh:3 → PACKAGE-LOCK.md` 点名命中；**活体正例**拿修后包面跑 ⇒ 包树 323 处／产物 zip 296 处祈使引用，死指针 0、⛔无误红。证据 `工作日志/验收记录/K3_包内指针腿牙测_20261217.md`。
 - **对用户的影响边界（如实）**：包面仅 `package_lock.sh` 头部注释两行变化，无行为变更；⑧ 腿在出包链（作者侧 `three_way_gate.py`）生效，不进 zip、不影响端上运行态。
 
+### 改进（2026-12-17 · 2.2.39 第 9 切起随包：Antigravity 端会话标题自动命名 v1.0→v1.1 · ⛔未发布——LAST-PUBLISHED 仍 2.2.38）
+
+- **`adapters/antigravity/hooks/antigravity_title_namer.py` v1.1（源侧提交 `e74c36a5f`，作者＝Antigravity 端窗口）**：本切首次携带该件新形态（前八切 zip 为 v1.0 旧字节）。内容＝hub 地址发现、**用户手改标题三分档闸门**（用户在界面上改过的标题不被自动命名覆盖，判据夹具见该件 `_selftest()`）、命名理由入日志、单次 HTTP 调用超时收敛（`_ls_post` 默认 15s）；命名走公共原语 `session_title_utils.make_title`，按 `YYMMDD | 类型 | 主题` 写 `annotations.title`。**失败面（如实）**：无 `ANTIGRAVITY_LS_ADDRESS`/`ANTIGRAVITY_CSRF_TOKEN` 或服务不可达 ⇒ fail-open 静默返回 0，不阻塞对话；非 Antigravity 端零影响（该件只由 `adapters/antigravity/` 钩子链调用）。**本切验收实测（Qoder Desktop·对 zip 内实体而非树）**：抽出件 `python3 -m py_compile` 四件全过，`antigravity_title_namer.py --selftest` **7/7 rc=0**。**⚠️ 该端遗留（挂该端工单，⛔计入本包缺陷）**：钩子以 `pool.submit(..., timeout=18)` 并发跑命名子进程，18s 墙是否构成用户可感等待由该端 592 轮实测继续追踪；命名逻辑下沉真源亦属该端待办。
+
+
+
+### 修复（2026-12-17 · 2.2.39 Loop K6 根治：在册 Stop 钩子判一个装机态根本不存在的目录→新用户第一天起恒红 · ⛔未发布——LAST-PUBLISHED 仍 2.2.38）
+
+- **病根（四层·逐层实测定位）**：①`references/hooks/spec_gate_stophook.sh` 在 `adapters/qoderdesktop/capability.yaml:112,136-138` 在册为 Stop 钩，但它判的目标 `$MC/记忆蓝图/03_开发规范/Skill架构规范` **安装器从不投**（`install_scripts.py` 的蓝图投递只含 `04_系统文件设计/` 两件）⇒ 绿标缺失即跑闸 → 内核不存在判红 → 红不写绿标 → **新用户每次 Stop 都吃 🔴**；②红讯指挥用户跑 `spec_gate.py --write-manifest` 自救，而该命令依赖同目录 `CHANGELOG.md`（判据 10），当时同样不在包内 ⇒ 承诺不可达；③钩子跑 `--check` 时不传 `--root`，靠闸件 `DEFAULT_ROOT` 兜底——MC 经 `runtime_paths` 解析时两者不同源（作者机恰好相同＝假阴性）；④`mirror-manifest.json` 曾把 `pages/manifest.json`（页体 sha256 指纹）随包投影，而指纹属**装机态派生件**——deident 改页字节 ⇒ 作者侧指纹在用户机恒红。
+- **修法（四件·源侧提交 `6fa4e06f9`）**：①`spec_gate_stophook.sh` v0.0→**v0.1**——`$SPEC`/`$GATE` 缺失即 `exit 0`（放在 `mkdir $HOME/.cache` 之前，⛔无判定对象时仍在用户目录留痕），`--check` 显式传 `--root "$SPEC"`，manifest 缺失时本机 `--write-manifest` 自愈一次（在位则⛔重算，防每次 Stop 重写用户目录）；②`spec_gate_stophook.ps1` 同批补三件对等逻辑（Windows 侧⛔漏腿）；③`generate_release.py` 删除 `MB_SRC_ALIAS` 的 `Skill架构规范/references/CHANGELOG.md` 投影（该形态正是包内固化闸判据 9 明令禁止的），改为镜像直接投根位 `CHANGELOG.md`（manifest 新条目 `templates-blueprint-03-skill-arch-changelog-md`，脱敏后私人称呼 0 处）；④种子内核三处 `references/CHANGELOG.md` 指针改 `CHANGELOG.md`，「配套规范」段的发布流程行改明写「不随包分发」——同时消掉 ⑧ 指针闭合腿的一处命中。
+- **牙测双向实证（本轮真跑·非推演）**：钩件自带夹具由 3 腿扩为 **6 腿**（`bash spec_gate_stophook.sh --self-test` → `6 通过 / 0 失败` rc=0，含「规范目录缺失→静默不调闸」「manifest 缺失→先重算再判闸」「manifest 在位→只判闸不重算」）；**活体变异两测**——把存在性守卫 `if [ ! -d "$SPEC" ]` 掏空 → 对照② 当场 `❌ … out=🔴 spec_gate 红：规范页表/链接/版 调闸=2次` 且 rc=1（证该腿确有承重）；**装机态 Day-1 仿真**——临时 MC 只投 `03_开发规范/` 种子（含兄弟件 `指令编写规范.md`，⛔只投子目录会造 2 处幻影死链），跑自愈后 `spec_gate.py --check` → `{"ok": true, "kernel_lines": 183, "pages": 9}` rc=0；随后向 `pages/05-antipatterns-and-examples.md` 追加一行 → 当场判红点名 `manifest 指纹漂移：pages/05-antipatterns-and-examples.md（改页后未重算 manifest）`＝首日绿、改动有牙。
+- **根治到「类」而不是「这一行」**：`three_way_gate.py` 新增 **⑨ 装机态规范种子自洽腿**——发布前用**包内闸件副本**真跑一次装机态：种子随包 ⇒ 临时位自愈页表指纹后 `--check` 必绿，再改写中间一页 ⇒ 必红（负例内嵌于腿本体，恒绿即判红＝闸没牙不算绿）；种子不随包 ⇒ 包内 `spec_gate_stophook.sh` 真跑必静默（rc=0·零输出·⛔留绿标）。本切实测：`✅ ⑨装机态种子闸：包内 references/hooks/spec_gate.py 真跑 Day-1 绿（自愈后）·变异 05-antipatterns-and-examples.md 必红`。今后任何「钩子在册、目标不随包」形态在同一条链上被拦下，⛔再靠人记得逐个手验。
+- **对用户的影响边界（如实）**：新用户装完第一天起 Stop 不再出现无法消解的 🔴；`Skill架构规范` 的变更账位置从 `references/CHANGELOG.md` 归位到该目录根部 `CHANGELOG.md`（与包内固化闸判据 10 对齐）；包面不再携带 `pages/manifest.json`，改由首次运行时本机重算——⛔跨机指纹继承这条设计决定今后由 ⑨ 腿守，不靠约定。
 
 
 ## [2.2.38] — 2026-12-12
