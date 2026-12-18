@@ -154,11 +154,14 @@ DOUBAOWORK_PATROL = os.path.expanduser(
 DOUBAOWORK_HEARTBEAT = os.path.expanduser(
     "[记忆共享中心]/自定义层/待完成工作/路由家族/.patrol/last_run_doubaowork.ts"
 )  # 豆包办公巡逻心跳（2026-10-09 童灵根治：原指 脚本中心/.patrol/ 与 patrol 实写位置不符→对齐 patrol line26/37 实写路径；执行证据·新鲜度≤60min）
-DSH_PLUGIN = os.path.expanduser(
-    "~/开发/buluotuo-dsh/plugin/index.js"
-)  # DSH 插件真源（2026-11-19 根治：原指 开发工具/five-layer-memory/src/index.js＝CLI 旧世系源码，
+DSH_PLUGIN = os.path.expanduser(os.environ.get(
+    "BLT_DSH_PLUGIN",
+    "~/开发/buluotuo-dsh/plugin/index.js"  # ratchet:allow-sibling
+))  # DSH 插件真源（2026-11-19 根治：原指 开发工具/five-layer-memory/src/index.js＝CLI 旧世系源码，
     # 而 Desktop 端实际装载的是 ~/开发/buluotuo-dsh（Plugin Manager 安装的 buluotuo-dsh 包）——
-    # 读数已漂移到不参与 Desktop 运行的旧副本；改指活体，仪器与实盘同面）
+    # 读数已漂移到不参与 Desktop 运行的旧副本；改指活体，仪器与实盘同面。
+    # 2026-12-18 K8c：装载位可被 BLT_DSH_PLUGIN 覆盖（端用户机 DSH 装在别处）；
+    # 作者布局字面仅作兼容探测——缺失即走 G4 的 [N/A] 不计缺分支，⛔不误判缺件。
 SSOT = os.path.expanduser(
     # 2026-10-09 Trae CN 修：原指 脚本中心/布洛陀脚本架构设计哲学/04-跨端接入指南.md——
     # 该脚本中心镜像目录已缺失（读取恒失败→documented_rate 恒 None→对账静默跳过=假绿根因）。
@@ -2358,6 +2361,17 @@ def main():
     return 0
 
 
+
+# ── 布洛陀发布包·路径覆盖层 ──────────────────────────────────
+# 装包时安装器生成本机实况的 path_override.py，把上面这些
+# **作者态落点**（"[记忆共享中心]/…"）改成本机值或哨兵路径。
+# ⛔ 本块必须留在**所有模块级常量之后**——插早了会被后面的定义覆盖回去。
+# 作者侧运行（开发工具/ 下）时 path_overlay 不可达 ⇒ ImportError ⇒ 原样运行。
+try:
+    from path_overlay import apply_override
+    apply_override(globals())
+except ImportError:
+    pass
 if __name__ == "__main__":
     _rc = 0
     # 自测口与钩子口分离（2026-12-06·照 card_id_guard 先例）：下方「检红 rc 归 0」是 Stop 钩子
@@ -2396,14 +2410,3 @@ if __name__ == "__main__":
     finally:
         _guard_log_exit(_rc)
     sys.exit(_rc)
-
-# ── 布洛陀发布包·路径覆盖层 ──────────────────────────────────
-# 装包时安装器生成本机实况的 path_override.py，把上面这些
-# **作者态落点**（"[记忆共享中心]/…"）改成本机值或哨兵路径。
-# ⛔ 本块必须留在**所有模块级常量之后**——插早了会被后面的定义覆盖回去。
-# 作者侧运行（开发工具/ 下）时 path_overlay 不可达 ⇒ ImportError ⇒ 原样运行。
-try:
-    from path_overlay import apply_override
-    apply_override(globals())
-except ImportError:
-    pass
