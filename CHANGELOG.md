@@ -45,6 +45,22 @@
 - **随包公共原语三账对齐**：包面 `references/scripts/` 与 `adapters/antigravity/hooks/` 两份投影停在 v0.5.0（其原体＝`技能配置/session-title-namer/scripts/session_title_utils.py`，SKILL.md 已声明 0.6.0 而脚本未跟上）⇒ 装机态 namer v1.2 调 `stu.is_hook_title` 会命中缺件、标题功能整体失效。现唯一源升 v0.6.0（源侧提交 530e82320），包面四份投影复核全部 v0.6.0。
 - **验证**：`session_title_utils.py --self-test` 15 例（含 6 例形状断言）全绿；`antigravity_title_namer.py --selftest` 8/8；`antigravity_hook_adapter.py --selftest`（SessionStart/PreInvocation 并发与降级/PostToolUse/Stop 11-hook 链）绿；detached 端到端夹具（假 LS＋临时 cache，⛔不写真档案）跑通"起跑不占墙 → 台账落件 → 次轮认领"。
 - **遗留（本批未做）**：运行态件尚未回写 git 源树（`~/Five-layer-memory-system` 仍在 release/2.2.38 线，2.2.39 增量亦未并入）；tag/push/发布待 Loop 通过＋用户明确授权后执行。归属与实测台账见 `自定义层/待完成工作/2026-12-17-Antigravity标题命名C路线-派单卡.md`（用户 18:30 拍板「1、c；2、40」，20:20 令「进包编40版本」）。
+  - **更正（2026-12-18 补·⛔改写上行历史原文）**：上条"尚未回写 git 源树"已过期——源树于 12-17 21:33 回写至 2.2.40（提交 `708076e`+`4fe3abe`，git 树≡zip 1577 件逐件 sha256 且执行位差 0）。"未 push／未打 tag／发布待授权"三段仍为真实现状。
+
+### 修复（2026-12-18 · 2.2.40 Loop K2 根治：页指纹跨机投影 → 用户机自检假红＋翻页回执锁失去校验力 · ⛔未发布——LAST-PUBLISHED 仍 2.2.38）
+
+- **病根**：Skill 页指纹（页 frontmatter 声明位 + `pages/manifest.json` 表内值）是**字节派生物**，算在作者机上，而页体到用户机路上被改过两次——①投影脱敏把作者绝对路径换成 `[记忆共享中心]`，②安装器填占位符换成用户机真实路径。机械取证：包面 `make_manifest.py check` 4/4 页漂移（如 `p-mechanism.md frontmatter=70dc2fb0 重算=3f7c144a`），源面同命令 **MANIFEST:OK 三方一致** ⇒ 漂移由投影链引入，非源侧带病。与 K6 同族（装机态派生件⛔跨机投影）。
+- **影响分层如实**：随包消费件 `page_receipt_guard.py` 只比对"页声明位 ↔ manifest 表内值"，两侧同为投影旧值 ⇒ **今天不让用户吃红**（非恒红缺陷）。真正失效的是两件事：①用户或端 AI 跑 Skill 自带 `make_manifest.py check` 得到**假红尺**（该 Skill 的自检在装机态永远不绿）；②"没读页就写不出指纹"的回执锁不再校验真实字节——用户机改页体、或指纹与页面对不上，都不翻红，可观测性名存实亡。
+- **修法（装机态本机重算，⛔出包侧预重算）**：出包时重算只修 zip 面，安装填占位符后又漂＝半修；故落点在安装链——`install_scripts.py` 新增 `rebuild_page_manifests()`，Skill 落件后调用**包内自带**的 `make_manifest.py build` 按本机字节重算一次，再跑 `check` 自证。判据通用：凡落盘 Skill 同时具备 `scripts/make_manifest.py` 与 `pages/` 即重算，⛔按 Skill 名单硬编码、⛔安装器另写一套指纹算法（第二本账）。重算失败不阻断安装，但逐件显形并给出手动修复命令。
+- **新增发布闸**：`three_way_gate.py` 加 **⑩ 装机态页指纹腿**——用包内安装器把目标 Skill 真装进临时记忆中心，断言**落盘面自己的** `check` 三方一致；负例＝摘除重算腿再装一次，同一判据必红（恒绿=没牙，本腿直接判红）。12-18 09:07 实跑：⑩绿（triwich 落盘面 4 页三方一致·变异必红），全腿 `three_way_gate PASS`。
+- **取证**：沙箱 `deploy_skills(only=['triwich'])` → `(82, 0, 0)`，落盘面 `MANIFEST:OK 三方一致（表内==声明==重算·4 页）`；负例（摘除重算腿）同命令 rc=1；包面 `manifest.json` sha256 仍为 `fac49f42…`（≡改前备份）⇒ 修复只作用装机面，⛔把本机结果回写包面。
+- **回滚点**：`记忆琥珀/k2-page-manifest-rebuild-20261218/`（`install_scripts.py.pre-k2` sha256 `c8490212…`、`manifest.json.pre-k2` sha256 `fac49f42…`）。
+- **E1 补刀（同日·信息隔离独立审查实证·⛔上条修法自己造的坑）**：页指纹重算改的是落盘字节，而部署腿判"本机改动"的尺子是「包内填充体 md5 ≠ 盘面 md5」⇒ 同一记忆中心二次装、用户一个字节没碰仍被报「本机改动件 5 件将被包内版覆盖」并落 5 份备份（实证：沙箱 `deploy_skills(only=['triwich'])` 二连跑 → `(82,0,0)` 后 `(5,77,5)`，`upgrade-losses.md` 列出 `pages/manifest.json` 等 5 件）。不修＝每轮升级损失清单撒谎 + 记忆琥珀被机器派生物灌满。
+- **E1 修法（派生件台账·⛔豁免整类目录）**：重算完成后把**本腿实际改动过的件**（前后 md5 差集，⛔按目录名猜范围）登记进 `<MC>/.install/derived-face.json`；部署腿仅在「盘面 md5 == 台账登记值」时判为派生件（不入损失清单、不占备份），用户真改过的页面 md5 必然对不上台账 ⇒ 仍照常入清单并备份。复测：零改动二次装 `(5,77,0)`·无损失清单·备份 0 件；手改 `p-mechanism.md` 后二次装 `(5,77,1)`·清单只列该页（豁免面未扩大化）。
+- **手工兜底路径同步**：`references/steps/step6-skill-install.md` 的 perl 填充分支不经安装器 ⇒ 补上 `make_manifest.py build`，否则该机走手工路线时页指纹永不重算。
+- **发布闸加固（⑩ 腿三条新断言 + 红因可辨）**：负例除 `rc≠0` 外✅DO打出 `MANIFEST:FAIL`（⛔接受 `make_manifest` 自身崩溃造成的假牙红）；新增零改动二次装无损失清单、摘除台账后该断言必红、用户真改页必入清单三条。Windows 真机 CI 步骤同源复刻（`pos`/`norej`/`noleadb` 三例）。
+- **回滚点（E1 批）**：`记忆琥珀/k2e1-派生件误判根治-20261218/`（`install_scripts.py.pre-e1fix` md5 `15295e02…`、`step6-skill-install.md.pre-e1fix`）。
+
 
 ## [2.2.39] — 2026-12-12
 

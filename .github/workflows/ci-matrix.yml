@@ -214,6 +214,68 @@ jobs:
           Write-Host "workspace: $env:GITHUB_WORKSPACE"
           & powershell -NoProfile -ExecutionPolicy Bypass -File "$env:GITHUB_WORKSPACE\win-verify.ps1"
 
+      # K2 装机态页指纹真机腿（2026-12-18·2.2.40 Loop 根治·依据 #C0451 开发态绿≠交付态绿）
+      #   案：页指纹（页 frontmatter 声明位 + pages/manifest.json）算在作者机，页体到用户机路上
+      #   被改两次（投影脱敏 + 安装填占位符）⇒ 随包指纹对用户机字节必不成立。
+      #   本腿＝真机 Windows 让包内安装器真装 triwich 到 RUNNER_TEMP 沙盒（⛔不碰真实用户目录），
+      #   再用**落盘面自己的** make_manifest.py check 断言三方一致；随后摘除重算腿再装一次 ⇒ 必红
+      #   （恒绿=没牙，本腿直接判红）。判据与 three_way_gate ⑩ 腿同源，差别只在 OS 是真机。
+      - name: 装机态页指纹 Windows 真机腿（安装器真装 + check 三方一致 + 摘除重算必红 + E1 派生件锁）
+        if: always()  # ⛔被前置 harness 失败掩盖——取证腿无条件跑
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $sb = Join-Path $env:RUNNER_TEMP "pagemanifest"
+          $env:PYTHONPYCACHEPREFIX = Join-Path $sb "pyc"
+          $env:PYTHONIOENCODING = "utf-8"
+          New-Item -ItemType Directory -Force -Path $env:PYTHONPYCACHEPREFIX | Out-Null
+          $driver = @'
+          import sys
+          sys.path.insert(0, sys.argv[1])
+          import install_scripts as I
+          mode = sys.argv[3] if len(sys.argv) > 3 else ""
+          if mode == "norej":
+              I.rebuild_page_manifests = lambda *a, **k: (0, [])   # 负例：摘除 K2 重算腿
+          if mode == "noleadb":
+              I._write_derived_ledger = lambda *a, **k: None       # 牙检：摘除派生件台账
+          print("DEPLOY1", I.deploy_skills(sys.argv[2], only=["triwich"]))
+          if mode != "norej":
+              # E1 锁：同一 MC 二次装、用户零改动 ⇒ 派生件不得被判成"本机改动"
+              print("DEPLOY2", I.deploy_skills(sys.argv[2], only=["triwich"]))
+          '@
+          $drv = Join-Path $sb "driver.py"
+          Set-Content -LiteralPath $drv -Value $driver -Encoding utf8NoBOM
+          foreach ($case in @("pos", "norej", "noleadb")) {
+            $mc = Join-Path $sb ("mc-" + $case)
+            New-Item -ItemType Directory -Force -Path $mc | Out-Null
+            $args3 = @()
+            if ($case -ne "pos") { $args3 = @($case) }
+            # 字面量须与 driver 内判定串一致（12-18 本地干跑实证：此处曾误写 "rej" 而 driver 判
+            # "norej" ⇒ 摘除腿从未生效 ⇒ 负例永远绿＝假绿，被"负例必红"断言当场逮住）
+            python $drv $env:GITHUB_WORKSPACE $mc @args3
+            if ($LASTEXITCODE -ne 0) { throw "K2 真机腿安装失败 case=$case rc=$LASTEXITCODE" }
+            $landed = Join-Path $mc "技能配置\triwich"
+            $mm = Join-Path $landed "scripts\make_manifest.py"
+            if (-not (Test-Path $mm)) { throw "K2 真机腿夹具无对象（落盘无 make_manifest.py·本绿不可信）: $mm" }
+            $chk = (& python $mm check --root $landed 2>&1) -join " / "
+            $chkRc = $LASTEXITCODE
+            $lossy = Test-Path (Join-Path $mc ".install\upgrade-losses.md")
+            Write-Host "DIAG-K2 case=$case rc=$chkRc loss=$lossy check=[$chk]"
+            if ($case -eq "pos") {
+              if ($chkRc -ne 0) { throw "K2 真机红：装机态页指纹非三方一致（用户首次自检即吃🔴）$chk" }
+              if ($lossy) { throw "K2 E1 真机红：零改动二次装被判成本机改动（派生件误判·损失清单撒谎）" }
+            }
+            if ($case -eq "norej") {
+              # 红因必须是页指纹漂移本身，⛔接受 make_manifest 自身崩溃造成的 rc≠0（假牙）
+              if ($chkRc -eq 0) { throw "K2 负例不红：摘除重算腿后 check 仍绿＝页指纹腿没牙" }
+              if ($chk -notmatch "MANIFEST:FAIL") { throw "K2 负例红得没道理：未打出 MANIFEST:FAIL（红因不是指纹漂移）$chk" }
+            }
+            if ($case -eq "noleadb" -and -not $lossy) {
+              throw "K2 E1 负例不红：摘除派生台账后二次装仍无损失清单＝该锁没牙（正面绿不可信）"
+            }
+          }
+          Write-Host "PASS: K2 装机态页指纹 Windows 真机腿（正面三方一致 + 摘除重算必红且红因可辨 + E1 派生件锁双例）"
+
       # L4 跨平台运行性腿（2026-10-11 刚叔端上补充单反哺·批次3 未完项）
       # 判据：⛔拿"有 Git Bash 所以能跑 bash"当推断（step6-skill-install.md L17 明文禁止）
       # ——本步把推断换成证据：真机 Windows 上实跑守卫族入口 + 中文 stdin 往返，不活即红。
@@ -285,22 +347,34 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: 三面同源对等（.sh/.ps1 逐面 sha256 一致·缺面即红⛔静默跳过）
+      - name: 三面同源对等 + 归位包面原始字节（真机 Windows·zip=LF 而 git checkout 会转 CRLF）
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          # 出处：_release/布洛陀-多平台安装包-V2.2.40.zip 逐件读数（本切 sha256 241949ab0bdfa411…）。
+          #   随包 .ps1/.sh 均为 LF-only；.gitattributes 把 *.ps1 checkout 成 CRLF ⇒ 不归位就测到非出货字节。
+          $SHIPPED = @{
+            "ps1" = "e9980aad34e56cd1f14407e5132a51f52309046c49063373b53acbf118610c07"
+            "sh"  = "786cdb83ccc0fc986d9ca9bdd4ad20c7368793aad1bf4e721b78260f2d52d5ec"
+          }
           foreach ($ext in @("sh","ps1")) {
             $faces = @("references\hooks","references\scripts","references\digital-twin\devtools") |
               ForEach-Object { Join-Path $_ "spec_gate_stophook.$ext" }
             $hashes = @()
             foreach ($f in $faces) {
               if (-not (Test-Path $f)) { Write-Host "RED 随包面缺失: $f" -ForegroundColor Red; exit 1 }
+              $b = [IO.File]::ReadAllBytes((Join-Path $env:GITHUB_WORKSPACE $f))
+              $t = [Text.Encoding]::UTF8.GetString($b).Replace("`r`n", "`n")
+              [IO.File]::WriteAllBytes((Join-Path $env:GITHUB_WORKSPACE $f), [Text.Encoding]::UTF8.GetBytes($t))
               $hashes += (Get-FileHash -Algorithm SHA256 -LiteralPath $f).Hash
             }
             if (($hashes | Select-Object -Unique).Count -ne 1) {
               Write-Host "RED $ext 三面内容不一致：$($hashes -join ' / ')" -ForegroundColor Red; exit 1
             }
-            Write-Host "OK $ext 三面同源 sha=$($hashes[0].Substring(0,16))"
+            if ($hashes[0] -ne $SHIPPED[$ext].ToUpper()) {
+              Write-Host "RED $ext 归位后仍非包面字节：实际 $($hashes[0]) 期望 $($SHIPPED[$ext])" -ForegroundColor Red; exit 1
+            }
+            Write-Host "OK $ext 三面同源 == 包面出货字节 sha=$($hashes[0].Substring(0,16))"
           }
           # K6 坏形态回归闸：装机态派生页表 ⛔跨机投影，⛔随包 references/CHANGELOG.md
           foreach ($bad in @("references\templates\记忆蓝图\03_开发规范\Skill架构规范\pages\manifest.json",
