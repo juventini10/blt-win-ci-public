@@ -262,12 +262,13 @@ jobs:
             $lossy = Test-Path (Join-Path $mc ".install\upgrade-losses.md")
             Write-Host "DIAG-K2 case=$case rc=$chkRc loss=$lossy check=[$chk]"
             if ($case -eq "pos") {
-              if ($chkRc -ne 0) { throw "K2 真机红：装机态页指纹非三方一致（用户首次自检即吃🔴）$chk" }
-              if ($lossy) { throw "K2 E1 真机红：零改动二次装被判成本机改动（派生件误判·损失清单撒谎）" }
-              # K7 真机尺（2026-12-18）：安装器落盘的文本件⛔含 CRLF。旧实现走
-              # open(p,"w",encoding="utf-8")，Win 文本模式把 \n 翻成 \r\n ⇒ 落盘字节≠包内字节
-              # ⇒ 下轮升级整树被判"本机改动"（真机实测 (82,0,82)＋82 份备份，Mac 全绿测不出）。
-              # 此处直接验字节，红因不靠损失清单间接推断。
+              # 取证先行（2026-12-18 真机实证：上一跑只报"5 件"不给件名，逼人再跑一轮才知道是谁）：
+              # ⛔把现场打印放在任何 throw 之后——E1 一红就中止，字节/键位证据全丢。
+              if ($lossy) {
+                $lt = (Get-Content -Raw -Encoding utf8 (Join-Path $mc ".install\upgrade-losses.md")) -replace "`r|`n", " | "
+                Write-Host "DIAG-LOSSLIST $($lt.Substring(0, [Math]::Min(900, $lt.Length)))"
+              }
+              $crlfBad = @()
               foreach ($f in @("SKILL.md", "references\CHANGELOG.md")) {
                 $bp = Join-Path $landed $f
                 if (-not (Test-Path $bp)) { throw "K7 真机腿夹具无对象（落盘缺 $f·本绿不可信）" }
@@ -275,8 +276,23 @@ jobs:
                 $crlf = $false
                 for ($i = 0; $i -lt ($b.Length - 1); $i++) { if ($b[$i] -eq 13 -and $b[$i + 1] -eq 10) { $crlf = $true; break } }
                 Write-Host "DIAG-K7 file=$f bytes=$($b.Length) crlf=$crlf"
-                if ($crlf) { throw "K7 真机红：Windows 落盘含 CRLF（换行翻译未锁死＝下轮升级整树误判本机改动）$f" }
+                if ($crlf) { $crlfBad += $f }
               }
+              # K7b 真机尺：JSON 台账键位必为 "/" 形态。旧实现 deploy 侧用 os.path.normpath
+              # （Win＝反斜杠）而台账侧用 "/"，跨约定比对结构上永不成立 ⇒ 派生件豁免与
+              # LEDGER_PROTECT（用户运行台账保护）双双失效——真机实测 (5,77,5) 且 decision-room.md 裸奔。
+              $dl = Join-Path $mc ".install\derived-face.json"
+              $bsKeys = 0; $dkTotal = 0
+              if (Test-Path $dl) {
+                $dk = (Get-Content -Raw -Encoding utf8 $dl | ConvertFrom-Json).PSObject.Properties.Name
+                $dkTotal = $dk.Count
+                $bsKeys = @($dk | Where-Object { $_ -like "*\*" }).Count
+              }
+              Write-Host "DIAG-K7B derivedFaceKeys=$dkTotal backslash=$bsKeys"
+              if ($bsKeys -gt 0) { throw "K7b 真机红：派生件台账键含反斜杠（$bsKeys/$dkTotal）＝键位约定未锁死，跨轮比对必失配" }
+              if ($chkRc -ne 0) { throw "K2 真机红：装机态页指纹非三方一致（用户首次自检即吃🔴）$chk" }
+              if ($crlfBad.Count -gt 0) { throw "K7 真机红：Windows 落盘含 CRLF（换行翻译未锁死＝下轮升级整树误判本机改动）$($crlfBad -join ', ')" }
+              if ($lossy) { throw "K2 E1 真机红：零改动二次装被判成本机改动（派生件误判·损失清单撒谎）" }
             }
             if ($case -eq "norej") {
               # 红因必须是页指纹漂移本身，⛔接受 make_manifest 自身崩溃造成的 rc≠0（假牙）
