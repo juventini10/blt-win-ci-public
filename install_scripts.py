@@ -1444,6 +1444,16 @@ def deploy_skills(mc, dry=False, only=None):
                             same = False
                     else:
                         same = _md5(pathlib.Path(sp)) == _md5(pathlib.Path(dp))
+                    if not same and body is not None:
+                        # 2026-12-24 反馈#3（WB 2.2.43 升级实测）：斜杠形态等价——手工回填
+                        # 常写全正斜（C:/…/记忆库），安装器对 .md 等非转义面按 mc 原样填
+                        # （Windows 的 os.path.join 产混用形态 C:/…\记忆库）⇒ 同一内容被判
+                        # 「本机改动/未登记差异」并进损失清单。判等前两侧统一正斜，⛔不改写盘字节。
+                        try:
+                            same = (hashlib.md5(body.encode("utf-8").replace(b"\\", b"/")).hexdigest()
+                                    == hashlib.md5(pathlib.Path(dp).read_bytes().replace(b"\\", b"/")).hexdigest())
+                        except Exception:
+                            same = False
                     if same:
                         n_skip += 1
                         continue
@@ -2618,8 +2628,12 @@ def _hook_command(subpath):
         rp = os.path.join(_CFG_ROOT_ABS, "doenglingz", "runtime_paths.json").replace("\\", "/")
         ext = subpath.rsplit(".", 1)[-1].lower() if "." in subpath else ""
         if ext == "py":
+            # 2026-12-24·WB Windows 装机失效根治（治一类）：runpy.run_path 不会把脚本
+            #   目录加进 sys.path（装机端实测 ModuleNotFoundError 静默死），凡经此
+            #   wrapper 的 py 钩子一律补 sys.path → 同目录件互见；组件侧自守为第二腿。
             code = ("import os,runpy,sys;os.environ['BULUOTUO_RUNTIME_PATHS']=sys.argv[1];"
-                    "os.environ['MSYS_NO_PATHCONV']='1';_s=sys.argv[2];sys.argv=[_s];"
+                    "os.environ['MSYS_NO_PATHCONV']='1';_s=sys.argv[2];"
+                    "sys.path.insert(0,os.path.dirname(_s));sys.argv=[_s];"
                     "runpy.run_path(_s,run_name='__main__')")
             return '%s -c "%s" "%s" "%s"' % (interp, code, rp, p)
         if ext == "sh":
@@ -2783,7 +2797,20 @@ def register_hooks(deployed, dry=False):
         except Exception:
             return None
 
+    def _script_base(cmd):
+        """从命令体取实际执行的脚本名（兼容 PowerShell 单引号与 POSIX 裸 token）。"""
+        cands = re.findall(r'["\']([^"\']+\.(?:py|sh|ps1))["\']', cmd or "")
+        if cands:
+            return os.path.basename(cands[-1].replace("\\", "/"))
+        for tok in (cmd or "").split():
+            t = tok.strip('"\'')
+            if t.endswith((".py", ".sh", ".ps1")):
+                return os.path.basename(t.replace("\\", "/"))
+        return None
+
     def _same_hook_copy(lst, subpath):
+        # 2026-12-23 反馈#4：subpath 传「命令实际脚本名」（Windows 同名 .ps1），
+        # 否则 sha 对照的是 .sh 而命令里挂的是 .ps1，改名副本判据恒假。
         off = os.path.join(HOOKS_ROOT, subpath)
         off_sha = _sha(off)
         if not off_sha:
@@ -2793,16 +2820,7 @@ def register_hooks(deployed, dry=False):
                 continue
             for h in grp.get("hooks", []):
                 cmd = (h.get("command") or "") if isinstance(h, dict) else ""
-                cand = None
-                _m = re.search(r'"([^"]+\.(?:py|sh|ps1))"', cmd)
-                if _m:
-                    cand = _m.group(1)
-                else:
-                    for tok in cmd.split():
-                        t = tok.strip('"\'')
-                        if t.endswith((".py", ".sh", ".ps1")):
-                            cand = t
-                            break
+                cand = _script_base(cmd)
                 if not cand:
                     continue
                 candp = cand if os.path.isabs(cand) else os.path.join(HOOKS_ROOT, cand)
@@ -2812,13 +2830,19 @@ def register_hooks(deployed, dry=False):
                     return True
         return False
 
-    def find_hook(lst, basename):
-        """返回首个命令体含 basename 的 hook dict（无则 None）——存在性判定与迁移共用。"""
+    def find_hook(lst, basename, canonical=None):
+        """返回首个命令体含目标脚本名的 hook dict（无则 None）——存在性判定与迁移共用。
+
+        2026-12-23 反馈#4：`basename` 是 ROSTER 源名（Windows 为 .sh），
+        `canonical` 是 _hook_command 实际执行的脚本名（Windows 同名 .ps1）。
+        只按源名做子串幂等键时，Windows 每次升级都判「未挂」再追加一条（2→3 实证）。
+        """
+        keys = [basename] + ([canonical] if canonical and canonical != basename else [])
         for grp in lst:
             if not isinstance(grp, dict):
                 continue
             for h in grp.get("hooks", []):
-                if isinstance(h, dict) and basename in h.get("command", ""):
+                if isinstance(h, dict) and any(k in h.get("command", "") for k in keys):
                     return h
         return None
 
@@ -2919,14 +2943,13 @@ def register_hooks(deployed, dry=False):
     for ev, sub, _sd, _m in deployed:
         arr = hooks.setdefault(ev, [])
         base = os.path.basename(sub)
-        exist = find_hook(arr, base)
-        if exist is None and _same_hook_copy(arr, sub):
+        want = _hook_command(sub)
+        canon = _script_base(want) or base
+        exist = find_hook(arr, base, canon)
+        if exist is None and _same_hook_copy(arr, canon):
             # 同族已挂（用户改名副本）：⛔不再追加第二条，保留用户原参数
             skipped += 1
             continue
-        # 2026-10-10 十一轮修复：want 上提到公共前段——原只在 exist 分支赋值，
-        #   新钩子分支引用未定义变量 ⇒ 全新机首装必崩（UnboundLocalError 实锤）。
-        want = _hook_command(sub)
         if exist is not None:
             # 旧命令定向迁移（A3 根治二腿）：幂等键原为 basename，命令体一旦写错
             # （如 .sh 交给 python）就永久锁死——重装只"跳过"不"纠正"。现比对命令体，
@@ -2949,14 +2972,88 @@ def register_hooks(deployed, dry=False):
             arr.append({"hooks": [hook_rec]})
         added += 1
 
-    if not dry and (added or migrated or stop_pruned or stale_pruned):
+    # 2026-12-23 反馈#4：历史重复条目收敛（N→1）。按命令实际脚本名判重，
+    # 只清本轮部署集托管的钩子；用户自造 hook 零触碰。
+    managed = {_script_base(_hook_command(sub)) for ev, sub, _sd, _m in deployed}
+    managed.discard(None)
+    dedup = 0
+    for ev, groups in hooks.items():
+        if not isinstance(groups, list):
+            continue
+        seen = set()
+        kept_groups = []
+        for grp in groups:
+            if not isinstance(grp, dict):
+                kept_groups.append(grp)
+                continue
+            hs = []
+            for h in grp.get("hooks") or []:
+                c = str(h.get("command") or "") if isinstance(h, dict) else ""
+                key = _script_base(c)
+                if key and key in managed:
+                    if key in seen:
+                        dedup += 1
+                        print("🧹 清理重复托管 Hook：%s" % c[:180])
+                        continue
+                    seen.add(key)
+                hs.append(h)
+            if hs:
+                kept_groups.append(dict(grp, hooks=hs))
+        hooks[ev] = kept_groups
+
+    if not dry and (added or migrated or stop_pruned or stale_pruned or dedup):
         if os.path.isfile(SETTINGS):
             shutil.copy2(SETTINGS, SETTINGS + ".bak-installscripts")
         with _write_text(SETTINGS) as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
     if migrated:
         print("🔁 旧命令定向迁移：%d 条解释器/参数形态按类型纠正（升级不再锁死历史错写）" % migrated)
+    if dedup:
+        print("🧹 重复托管 Hook 收敛：%d 条（同脚本名仅留首条）" % dedup)
     return added, migrated, skipped
+
+
+def _smoke_registered_hooks(deployed, dry=False):
+    """④装后冒烟（2026-12-24·WB Windows 死件根治配套·反馈件 20261224）：
+    「文件落盘+已注册」两层自检探不到 import 级死件——title 钩子在 Windows wrapper
+    下 ModuleNotFoundError 即死且零日志，②③全绿。冒烟=用装机器自己生成的注册命令
+    真跑一遍（stdin 喂 {} 探针·15s 短超时），stderr 含 Traceback 当场红。
+    语义：rc=0=过；rc≠0 且 stderr 含 Traceback=死件；rc≠0 无 Traceback=非零退出
+    （多数钩子对空输入正常 no-op 走此路·不算死件只计数）。
+    作用域：只冒烟 .py 件（本次死件类）；只挂标准注册分支——setup 模式注册面归端
+    setup，本函数生成的命令≠端实际注册命令，测了是假证据。"""
+    subs = []
+    for _ev, sub, _sd, _m in deployed:
+        if sub.endswith(".py") and sub not in subs:
+            subs.append(sub)
+    if dry:
+        print("[dry-run] ④装后冒烟将真跑 %d 件 .py 钩子（探针 stdin={}·15s 超时）" % len(subs))
+        return 0
+    import subprocess as _sp
+    ok = dead = nonzero = 0
+    for sub in subs:
+        cmd = _hook_command(sub)
+        try:
+            p = _sp.run(cmd, shell=True, input="{}\n", capture_output=True, text=True,
+                        encoding="utf-8", errors="replace", timeout=15)
+            err = (p.stderr or "").strip()
+            if p.returncode == 0:
+                ok += 1
+            elif "Traceback" in err:
+                tail = err.splitlines()[-1].strip() if err else ("rc=%d" % p.returncode)
+                print("   ❌ 冒烟死件：%s → %s" % (os.path.basename(sub), tail[:160]))
+                dead += 1
+            else:
+                nonzero += 1
+        except _sp.TimeoutExpired:
+            print("   ❌ 冒烟死件：%s → 15s 超时（疑似悬挂·人工核查）" % os.path.basename(sub))
+            dead += 1
+        except OSError as e:
+            print("   ⚠️ 冒烟无法启动：%s（%s）——按非零退出计" % (os.path.basename(sub), e))
+            nonzero += 1
+    print("🧭 ④装后冒烟：%d 件 .py → OK %d · 死件 %d · 非零退出 %d"
+          % (len(subs), ok, dead, nonzero))
+    return dead
 
 
 def _landing_bases(mc_):
@@ -3604,6 +3701,36 @@ def _verify_deployed_forms(mc=None, hooks_root=None, settings_path=None):
     return 0
 
 
+def _end_takes_skills():
+    """本端是否承载 Skill 面落位（capability.skill_symlink 声明；缺省 True＝按承载算）。"""
+    caps = _cap_get("capabilities") or {}
+    v = caps.get("skill_symlink") if isinstance(caps, dict) else None
+    return True if v is None else bool(v)
+
+
+def _verify_skill_face(mc):
+    """Skill 面核验（v2.2.44·2026-12-24·WB 2.2.43 升级实测反馈#1）：包内 references/skills/
+    <name>/（含 SKILL.md 的目录=必装清单·动态枚举·⛔手抄名单）逐件核 <MC>/技能配置/<name>/
+    是否在位。此前 --verify 只核钩子/规则层/脚本中心 ⇒ 技能面整面 0 件仍 rc=0 全绿。
+    返回 (缺失件键列表, 技能数, 总件数)；缺失键形如 "yearring/scripts/extract_annual.py"。"""
+    sk_root = os.path.join(PKG, "references", "skills")
+    if not os.path.isdir(sk_root):
+        return [], 0, 0
+    miss, n_skill, n_file = [], 0, 0
+    for name in sorted(os.listdir(sk_root)):
+        sdir = os.path.join(sk_root, name)
+        if not os.path.isfile(os.path.join(sdir, "SKILL.md")):
+            continue
+        n_skill += 1
+        for cur, _dirs, files in os.walk(sdir):
+            for fn in files:
+                n_file += 1
+                rel = os.path.relpath(os.path.join(cur, fn), sdir).replace(os.sep, "/")
+                if not os.path.isfile(os.path.join(mc, "技能配置", name, rel)):
+                    miss.append("%s/%s" % (name, rel))
+    return miss, n_skill, n_file
+
+
 def verify_deployed(mc=None, hooks_root=None, settings_path=None):
     """已装态核验入口（2026-12-16 端用户反馈根治）：存在性核验（forms）之外，
     加**内容对账红黄分级**——堵「35 个 sidecar 在场仍全绿」假象。
@@ -3613,6 +3740,16 @@ def verify_deployed(mc=None, hooks_root=None, settings_path=None):
     _VERIFY_CONTENT_STATE.clear()
     rc = _verify_deployed_forms(mc, hooks_root, settings_path)
     red, yel = [], []
+    # v2.2.44（2026-12-24·WB 2.2.43 反馈#1）：Skill 面核验入 --verify——此前技能面 0 件仍全绿。
+    _sk_miss = []
+    if mc and _end_takes_skills():
+        _sk_miss, _sk_n, _sk_f = _verify_skill_face(mc)
+        if _sk_miss:
+            red.append("Skill 面缺失 %d 件（<MC>/技能配置 未落）: %s%s"
+                       % (len(_sk_miss), ", ".join(_sk_miss[:8]),
+                          " …" if len(_sk_miss) > 8 else ""))
+        else:
+            print("✅ Skill 面：%d 个技能 %d 件在位（<MC>/技能配置）" % (_sk_n, _sk_f))
     for _lab, _k in (("hooks", "hooks"), ("脚本中心", "sc")):
         _st = _VERIFY_CONTENT_STATE.get(_k) or {}
         if _st.get("both"):
@@ -3633,6 +3770,9 @@ def verify_deployed(mc=None, hooks_root=None, settings_path=None):
     if not red and not yel:
         print("✅ 内容对账：hooks/脚本中心 无偏离（三态同 · 无 sidecar 残留）")
     if red:
+        if _sk_miss:
+            print("↳ Skill 面修复入口：python3 install_scripts.py --platform %s --deploy-skills <MC>"
+                  % (_PLATFORM_ID or "workbuddy"))
         return 1
     return rc
 
@@ -3894,6 +4034,12 @@ def migrate_system_file_versions(mc, cfg_root, cap=None, dry=False):
     for rel in (system_file_targets(cfg_root, cap) or {}).values():
         if isinstance(rel, str) and rel.lower().endswith(".md"):
             paths.append(rel)
+    # 2026-12-23 反馈#3：宿主在配置根层仍可能实际读取旧版系统文件（WB 根 USER.md 实证），
+    # 而 system_file_targets 对 user-profile:// 只解析出用户档子目录 ⇒ 根层不在迁移集。
+    # 并集补入根层五件（按存在性过滤，端中立、零端名硬编码），只迁明确包版本戳。
+    for name in SYS_FILE_NAMES:
+        if name.lower().endswith(".md"):
+            paths.append(os.path.join(cfg_root, name))
     changed = 0
     for p in dict.fromkeys(paths):
         if not os.path.isfile(p):
@@ -5363,6 +5509,16 @@ def main():
         print("   %s①a+ 运行落点自举：%s" % (tag, _bs))
     print("   %s①a++ 端规则投影：%s" % (tag, install_end_rules(a.dry_run)))
 
+    # v2.2.44（2026-12-24·WB 2.2.43 升级实测反馈#1 阻断级根治）：WorkBuddy 主流程此前
+    #   ⛔没有 Skill 面部署腿——deploy_skills 只在 `--deploy-skills` 显式分支与非 WB 端
+    #   setup 委派前被调 ⇒ WB 主命令跑完 rc=0 而 <MC>/技能配置 可整面为空（隔离实测 2.2.43：
+    #   0 件落位·--verify 还全绿）⇒ 升级用户的新 Skill（yearring）/新增件
+    #   （daily-buddy/scripts/container_contract.py）落不了地。此处接上同一腿（幂等）。
+    if _plat_args.platform == "workbuddy":
+        _skd, _sks, _skl = deploy_skills(MC_PATH, dry=a.dry_run)
+        print("%s④ Skill 面程序化部署：落位 %d 件 · 幂等跳过 %d 件 · 本机改动待覆盖 %d 件"
+              % (tag, _skd, _sks, _skl))
+
     rd = install_rule_data(MC_PATH, a.dry_run)
     rf = install_rule_files(MC_PATH, a.dry_run)
     # 装后清扫（tiger① 存量根治·2026-10-20）：字面 `[记忆共享中心]` 幽灵目录 → 移入备份（⛔不删除）
@@ -5466,6 +5622,17 @@ def main():
         else:
             print("!! 包内缺失在列 → 跳过基线写入（装机器缺陷不算到用户头上·C4-D GIGO闸）")
         print("%s③ 钩子注册：新增 %d · 迁移纠正 %d · 已存在跳过 %d → %s" % (tag, added, migrated, skipped, SETTINGS))
+
+        # ④装后冒烟（2026-12-24）：注册≠能跑——Windows wrapper 死件类只能真跑抓。
+        #   死件不阻断安装（半装好优于装一半），但必须当场显红，禁静默。
+        if not missing:
+            if os.environ.get("BULUOTUO_SKIP_SMOKE"):
+                print("%s④装后冒烟：跳过（BULUOTUO_SKIP_SMOKE=1）" % tag)
+            else:
+                _n_dead = _smoke_registered_hooks(deployed, a.dry_run)
+                if _n_dead:
+                    print("⛔ 冒烟发现死件 %d 件——已注册但启动即死，对应功能将静默失效，请勿静默忽略" % _n_dead)
+                    print("   （病类样本：反馈件 20261224 title 钩子 Windows wrapper ModuleNotFoundError·零日志）")
 
     # ★ 二次委派（2026-11-01 D7 顺序根治）：端 setup 第一次跑时 **MC 尚未成型**（公共资产
     #   尚未落盘）⇒ 端指纹自检/分身核组装/模板取件会落空 ⇒ 端面半残（2026-11-01 多端沙箱
