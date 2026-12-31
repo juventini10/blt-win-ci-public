@@ -4,6 +4,13 @@
 try:
     import sys as _v9sys; _v9sys.stdout.reconfigure(encoding="utf-8"); _v9sys.stderr.reconfigure(encoding="utf-8"); _v9sys.stdin.reconfigure(encoding="utf-8")
 except Exception: pass
+# version: v0.18（2026-12-26·ZCode·只读命令误拦根治＋核心域前置流程点名）
+#   ① 判读写按命令语义不按字面：主命令是只读命令（grep/rg/ls/find…）时，-i 按忽略大小写/inode 号处理、
+#      find 的 -exec/-execdir 后接只读命令时不当写动作；不是只读命令的一律照旧（sed -i、find -exec rm、sh -c 仍拦）。
+#      病历：2026-12-26 ZCode 端一轮连拦三次只读命令（grep -i ×2、find -exec cat）。自测加 P10–P13、N16–N21。
+#   ② 核心域（脚本中心/记忆蓝图/记忆规则）拦截语点名『核心脚本变更前置流程』四步——该域没有专属 Skill，
+#      原提示的留痕条件无法满足（2026-12-26 实证：问你无答、本轮核心目录零写入）。自测加 H1。
+#   前值 v0.17（机器记忆新增文本校验，豁免与留痕不绕过数据层检查）
 # skill_write_gate_guard.py — Skill管辖目录写入门卫（铁律-017物理拦截层）
 # Disease: PAT-014家族新实例（2026-09-20实证）——AI知道要记成长箱，却直接Bash手写
 #   成长箱/drafts/（绕过growth-box Skill）——"用绕过手段记录绕过错误"套娃。
@@ -20,6 +27,24 @@ except Exception: pass
 #        + core域（2026-12-12 A2·WB端反馈#11补）：脚本中心/ 记忆蓝图/ 记忆规则/
 # Exempt: guard自身 / append_log_entry.py / growth-box scripts/（Skill自有引擎）
 #         + EXEMPT_PATHS（2026-12-12 A2·路径级合法自动写豁免·每条带写入方证据，见证据文件）
+# version: v0.16（2026-12-17 真机 Windows 二次红根治·2.2.39 Loop K1·CI run 50046373064）：
+#   ①Win模拟组留痕根出沙盒根治：本组曾设 MARKER_DIR="C:\\Users\\u\\.cache\\skill_gate\\"，
+#     POSIX 下它是 cwd 相对字面名（困在 tmp 里），真机 Windows 下它是真实盘路径——夹具种的
+#     core.active 因此跨副本存活：第一份副本 rc=0，第二份副本 W3（core 域）读到留痕即放行
+#     → 41/42 唯一红（三份随包实体 sha256 全等 68930d3f057cd412…，排除副本漂移与判据差异）。
+#     修：留痕根改宿主无关形状（".cache\\skill_gate\\" + cwd=tmp），种与读同侧，⛔不写宿主绝对路径。
+#   ②补外溢闸 W10/MUT3：W10 断言夹具生效中的留痕根 realpath 后仍在本轮 tmp 沙盒内
+#     （真机侧旧形状必红·Mac 侧恒绿，边界如实声明）；MUT3 把留痕根指到沙盒外证明该闸
+#     有分辨力（防 W10 沦为恒真腿）。守卫运行态判据零改动——本轮红是仪器沙盒，不是拦截面。
+# version: v0.15（2026-12-17 真机 Windows 自测红根治·2.2.39 Loop K1）：
+#   ①P7c 跨端口径修正：原判据 `LOGS/… → 必拦` 把 POSIX 大小写敏感写成通用期望，真机
+#     Windows（normcase 折叠）同形状落进豁免子树返回放行 → 39/40 唯一红。折叠平台上二者是
+#     同一物理目录，放才是正确语义，原判据等于验收"误拦"。改为按 normcase 语义分支断言。
+#   ②补折叠语义负例 W9/P7d：W9（ntpath 模拟·拉丁管辖根 .WORKBUDDY\hooks\ → 拦）经牙齿探针实测
+#     ——把 _is_within 的 normcase 摘掉即失去归属（None→放行形），证明该钉有分辨力、非恒真；
+#     P7d（真实夹具 WORKBUDDY↔workbuddy）按折叠与否分支，把"折叠平台必拦/敏感平台必放"钉成
+#     两侧各唯一的期望。首版候选「脚本中心/SEARCH_KB.PY 恒拦」探针证伪（中文目录名摘掉 normcase
+#     照样绿＝构造性绿·A1 同款病）→ 撤销不占验收位。折叠分支的真机验收落在 Win CI 腿（Mac 侧不可达）。
 # version: v0.13（2026-12-12 WB端2.2.36反馈#11/#12根治·guards阶段）：
 #   ①跨端前缀判据根治：hit_scope 原判据 `ap.startswith(pre + "/")` 在 Windows 恒假
 #     （os.path.realpath 出反斜杠 vs 硬拼正斜杠）⇒ 写入门卫对管辖目录内写入自装机起
@@ -73,6 +98,7 @@ except Exception: pass
 #     长期未随源更新（部署件停 v0.4.0 缺两补丁）→ Qoder CN 会话纯读命令被硬拦 exit2。
 #     根治=源→包(sync_script_center --only)→hooks(cp)三链重部署+运行态复验；
 #     残余风险=已交付件内容哈希无常态对账器（登记待建·见本会话交付报告）
+__version__ = "v0.18"  # 机器可读版本位（2026-12-26·ZCode·只读命令误拦根治·核心域前置流程点名）·与头注 version 同源
 import sys, json, os, re, time
 
 GUARD_NAME = "skill_write_gate_guard.py"
@@ -270,14 +296,46 @@ def _strip_double_quoted(cmd):
 WRITE_CMDS = {"cp", "mv", "rm", "rmdir", "touch", "mkdir", "tee", "dd", "truncate",
               "install", "rsync", "ln", "chmod", "chown", "patch", "mkfifo"}
 
+# v0.18（2026-12-26·ZCode）：只读命令误拦根治。10-20 只给 pip 一类安装命令补过 patch，grep/ls 这一类漏了：
+#   `grep -i` 的 -i 是忽略大小写、`ls -i` 是 inode 号，被 `\s-i\b` 当成 sed 那种原地写；
+#   `find … -exec cat {} +` 的 -exec 后面是只读命令，也被当成写动作。2026-12-26 本端一轮连拦三次只读命令。
+#   修法：按命令段看主命令——主命令在 READ_CMDS 里，才按语义摘它的旗标；不是只读命令的一律不摘（保守）。
+_ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+_FIND_EXEC_RE = re.compile(r"(-exec(?:dir)?)\s+([^\s;|&]+)")
+
+
+def _seg_cmd(seg):
+    """一段命令的主命令名：跳过前面的环境赋值（`LC_ALL=C grep …`），取路径末段。"""
+    for tok in seg.split():
+        if _ENV_ASSIGN_RE.match(tok):
+            continue
+        return os.path.basename(tok)
+    return ""
+
+
+def _neutralize_readonly(seg):
+    """只读命令的旗标按语义摘掉：-i（忽略大小写 / inode 号）不是原地写；
+    find 的 -exec/-execdir 后面接只读命令时，-exec 不是写动作（接别的命令原样保留）。"""
+    seg = re.sub(r"\s-i\b", " ", seg)
+
+    def _rep(m):
+        return " " + m.group(2) if os.path.basename(m.group(2)) in READ_CMDS else m.group(0)
+
+    return _FIND_EXEC_RE.sub(_rep, seg)
+
 
 def _bash_action(cmd):
     """判定 Bash 命令的动作语义：'read' | 'write' | 'unknown'（2026-09-19 v0.4·力度分级）。
     分级目的：明确写动作→硬拦；未知命令（判不出）→仅提示不打断（⛔不误伤）。
     v0.4.1 修：先剔无害重定向（`2>/dev/null`/`>/dev/null`/`2>&1`）再判——原版把 `>` 一网打尽，
-    致 `ls ... 2>/dev/null` 这类只读命令被误判为"写"（WB 端实测被自锁）。"""
+    致 `ls ... 2>/dev/null` 这类只读命令被误判为"写"（WB 端实测被自锁）。
+    v0.18：判写特征之前，先把只读命令段的旗标按语义摘掉（见 _neutralize_readonly）。"""
     cmd = re.sub(r"[0-9]?>&[0-9]|[0-9]?>\s*/dev/null", "", cmd)
-    if WRITE_FEATURES.search(_strip_double_quoted(cmd)):
+    _parts = re.split(r"([;&|]{1,2})", _strip_double_quoted(cmd))
+    for _i, _seg in enumerate(_parts):
+        if _i % 2 == 0 and _seg.strip() and _seg_cmd(_seg) in READ_CMDS:
+            _parts[_i] = _neutralize_readonly(_seg)
+    if WRITE_FEATURES.search("".join(_parts)):
         return "write"
     segs = [s.strip() for s in re.split(r"[;&|]{1,2}", cmd) if s.strip()]
     if not segs:
@@ -405,9 +463,56 @@ def marker_fresh(domain):
             pass
     return False
 
+def _load_memory_instruction_check():
+    import importlib.util
+    from pathlib import Path
+    here = Path(__file__).resolve().parent
+    roots = [here, *list(here.parents)[:6], Path(_MC)]
+    for key in ("BULUOTUO_PATH_ARCHIVE_ROOT", "BULUOTUO_PATH_DEVTOOLS"):
+        if os.environ.get(key):
+            roots.append(Path(os.path.expanduser(os.environ[key])))
+    declarations = [p / "runtime_paths.json" for p in roots]
+    if os.environ.get("BULUOTUO_RUNTIME_PATHS"):
+        declarations.insert(0, Path(os.path.expanduser(os.environ["BULUOTUO_RUNTIME_PATHS"])))
+    if os.environ.get("DOENGLINGZ_CONFIG_DIR"):
+        cfg = Path(os.path.expanduser(os.environ["DOENGLINGZ_CONFIG_DIR"]))
+        declarations[:0] = [cfg / "doenglingz/runtime_paths.json", cfg / "runtime_paths.json"]
+    for declaration in declarations:
+        try:
+            data = json.loads(declaration.read_text(encoding="utf-8"))
+            roots.extend(Path(os.path.expanduser(data[k])) for k in ("archive_root", "devtools") if data.get(k))
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+    for root in roots:
+        for relative in ("", "守卫", "scripts", "devtools", "脚本中心/守卫", "脚本中心", "数字分身/devtools", "references/scripts", "references/digital-twin/devtools"):
+            candidate = root / relative / "memory_instruction_check.py"
+            if candidate.is_file():
+                spec = importlib.util.spec_from_file_location("memory_instruction_check", candidate)
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                return module
+    raise ImportError("memory_instruction_check.py 缺失，拒绝目标机器写入")
+
+
+def _memory_instruction_error(tool, inp):
+    if tool not in ("Write", "Edit", "MultiEdit"):
+        return None
+    path = inp.get("file_path") or inp.get("path") or ""
+    names = ("memory.md", "shadow.md", "动态状态快照.md", "00_动态状态快照.md")
+    if not any(str(p).replace("\\", "/").rsplit("/", 1)[-1].casefold() in names
+               for p in (path, os.path.realpath(os.path.expanduser(str(path))))):
+        return None
+    try:
+        checker = _load_memory_instruction_check()
+        findings = checker.check_tool_input(tool, inp)
+        if findings:
+            return "source=machine " + checker.format_findings(findings)
+    except Exception as exc:
+        return "source=machine 检查失败: {}".format(exc)
+    return None
+
+
 def main():
-    if os.environ.get("SKILL_GATE_BYPASS") == GUARD_NAME:
-        return  # guard自身写入豁免（防自锁）
     if "--claim-package-lock" in sys.argv:
         sys.exit(_pkg_claim())
     try:
@@ -418,6 +523,14 @@ def main():
         return
     tool, inp = extract_event(obj)
     if tool not in ("Write", "Edit", "Bash", "MultiEdit", "NotebookEdit"):
+        return
+    if not isinstance(inp, dict):
+        return
+    instruction_error = _memory_instruction_error(tool, inp)
+    if instruction_error:
+        print("[memory_instruction_check] 拒写: " + instruction_error, file=sys.stderr)
+        sys.exit(2)
+    if os.environ.get("SKILL_GATE_BYPASS") == GUARD_NAME:
         return
     # v0.10：锁操作命令本身恒放行；release 目睹=清认领账（锁周期闭合）
     _cmd0 = str(inp.get("command", ""))
@@ -506,6 +619,13 @@ def main():
             f"若 Skill 流程确已在本会话走完，执行 "
             f"`mkdir -p ~/.cache/skill_gate && touch ~/.cache/skill_gate/{marker_list}` "
             f"留痕后重试。")
+    if "core" in blocked:
+        # v0.18（2026-12-26·ZCode）：核心域没有专属 Skill，泛泛的「启动对应 Skill」在这域无法满足。
+        #   点名该走的前置流程（2026-12-26 皮叔令「按愿景最优解根治」·铁律-039 自决并留痕）：
+        #   四步都是既有纪律的合集（启动协议的自检、检索引用防谎报、改系统级内容前通读、Skill 路由的声明），不是新立的规矩。
+        hint += ("核心域没有专属 Skill，走『核心脚本变更前置流程』再留痕：①唤醒记忆系统自检 ②实跑 kbask 检索立场卡 "
+                 "③改前通读要动的哲学条款 ④声明『核心脚本变更流程已启动』，然后 touch core.active；"
+                 "事后在系统日志留一行（做了什么、依据哪条、怎么收回）。")
     if severity == "hard":
         print(f"⛔ Skill写入门卫：本次写入命中 Skill 管辖目录（{domains}）。"
               f"对应 Skill 本会话未启动（无有效启动标记）。{hint}", file=sys.stderr)
@@ -653,8 +773,14 @@ def self_test():
         case("P7b [P2-1] 正例：logs/子目录/a.log 直写→放（豁免子树含子层）",
              run(wp(os.path.join(_logs_sub, "a.log")))[0] == 0)
         _upper = os.path.join(core_dirs["脚本中心"], "LOGS", "runtime", "u.log")
-        case("P7c [P2-1] POSIX 大小写敏感：LOGS/… 与豁免子树不同目录→正常拦（防 UPPER 侧信道）",
-             run(wp(_upper))[0] == 2)  # Windows normcase 小写语义的可用性验证=真机验收（ntpath 形态）
+        # v0.15（真机 Windows run#80 唯一红 39/40）：原判据把「LOGS≠logs」写死成跨平台通用期望，
+        #   但 normcase 折叠的平台上二者是同一物理目录，落进豁免子树→放行才是正确语义，
+        #   断言必拦＝把误拦当验收。期望按 normcase 语义分支，两侧各自唯一（⛔不写"或"兜底）。
+        _case_folds = os.path.normcase("A") != "A"
+        case("P7c [P2-1·v0.15] 大小写变异豁免目录：折叠平台→放（同一物理目录，⛔误拦）/ 恒等平台→拦",
+             run(wp(_upper))[0] == (0 if _case_folds else 2))
+        case("P7d [v0.15] 大小写变异管辖根 WORKBUDDY↔workbuddy：折叠平台→拦（同一物理目录，⛔侧信道）/ 恒等平台→放（确属不同目录）",
+             run(wp(os.path.join(tmp, "WORKBUDDY", "hooks", "z.py")))[0] == (2 if _case_folds else 0))
         # ── v0.14 P1-2：overlay 用户补丁位路径级豁免（cfg 根=HOME/.workbuddy 形态）──
         globals()["HOME"] = scopes["workbuddy"]  # W7/W8：豁免子树 HOME 随夹具重指
         _ovlay = os.path.join(scopes["workbuddy"], "doenglingz", "overlay", "MC", "脚本中心")
@@ -681,6 +807,31 @@ def self_test():
         case("P9 路径级豁免：写 记忆蓝图 体检记录矩阵→放（守卫再生产物·coverage_audit_matrix_gen.py）",
              run(wp(os.path.join(core_dirs["记忆蓝图"], "04_系统文件设计", "布洛陀脚本架构设计哲学",
                                  "03-体检记录", "件端覆盖矩阵.md")))[0] == 0)
+        # ── v0.18（2026-12-26·ZCode）：只读命令误拦根治——判读写按命令语义，不按字面 ──
+        _core_py = os.path.join(core_dirs["脚本中心"], "x.py")
+        case("P10 [v0.18] grep -i 读核心目录→放（-i 是忽略大小写，不是原地写）",
+             run(bp("grep -n -i pattern %s" % _core_py))[0] == 0)
+        case("P11 [v0.18] find -exec cat 读核心目录→放（-exec 后面是只读命令）",
+             run(bp("find %s -name '*.py' -exec cat {} +" % core_dirs["脚本中心"]))[0] == 0)
+        case("P12 [v0.18] find -execdir grep -i 读核心目录→放",
+             run(bp("find %s -type f -execdir grep -i -n foo {} +" % core_dirs["记忆规则"]))[0] == 0)
+        case("P13 [v0.18] 带环境前缀的 grep -i、ls -i 读核心目录→放",
+             run(bp("LC_ALL=C grep -i foo %s" % _core_py))[0] == 0 and run(bp("ls -i %s" % _core_py))[0] == 0)
+        case("N16 [v0.18] grep -i 带重定向写→仍拦（只摘 -i，重定向留着）",
+             run(bp("grep -i foo %s > /tmp/out.txt" % _core_py))[0] == 2)
+        case("N17 [v0.18] find -exec rm 删核心目录→仍拦（-exec 后面不是只读命令）",
+             run(bp("find %s -name '*.py' -exec rm {} +" % core_dirs["脚本中心"]))[0] == 2)
+        case("N18 [v0.18] find -exec sh -c 读核心目录→仍拦（保守：不是只读命令就不摘）",
+             run(bp("find %s -type f -exec sh -c 'cat \"$1\"' _ {} +" % core_dirs["脚本中心"]))[0] == 2)
+        case("N19 [v0.18] sed -i 原地改核心目录→仍拦",
+             run(bp("sed -i '' s/a/b/ %s" % _core_py))[0] == 2)
+        case("N20 [v0.18] grep -i 配 tee 写核心目录→仍拦",
+             run(bp("grep -i foo /tmp/x | tee %s" % _core_py))[0] == 2)
+        case("N21 [v0.18] grep -i 管道接 cp 写核心目录→仍拦（只摘那一段的 -i）",
+             run(bp("grep -i foo /etc/hosts | cp /etc/hosts %s" % _core_py))[0] == 2)
+        _h1 = run(wp(os.path.join(core_dirs["记忆蓝图"], "h.md")))[1]
+        case("H1 [v0.18] 核心域拦截语点名『核心脚本变更前置流程』四步（该域没有专属 Skill）",
+             "核心脚本变更前置流程" in _h1 and "kbask" in _h1 and "core.active" in _h1)
         open(os.path.join(marker_dir, "core.active"), "w").close()
         case("P6 core.active 留痕后写 脚本中心→放（A2 留痕通道）",
              run(wp(os.path.join(core_dirs["脚本中心"], "ok.py")))[0] == 0)
@@ -732,7 +883,12 @@ def self_test():
                 ("C:\\Users\\u\\MC\\记忆规则", "core"),
                 ("C:\\Users\\u\\MC\\发布库", "release"),
             ]
-            globals()["MARKER_DIR"] = "C:\\Users\\u\\.cache\\skill_gate\\"
+            # v0.16 沙盒收口（真机 Windows 泄漏案根治）：原写假绝对根
+            #   "C:\\Users\\u\\.cache\\skill_gate\\"——POSIX 下 getmtime 把它当 cwd 相对的字面名
+            #   （沙盒内），真机 Windows 下它是**真实盘路径**，夹具与上一份副本留下的
+            #   core.active 会被下一份读到 → W3（core 域）由「拦」翻「放」=同字节两副本一绿一红。
+            #   改相对形状：ntpath/posixpath 两侧都落 cwd(=tmp) 内，宿主无关。
+            globals()["MARKER_DIR"] = ".cache\\skill_gate\\"
             w_write = run(wp("C:\\Users\\u\\.workbuddy\\hooks\\x.py"))
             case("W1 [Win模拟] Write 直写 .workbuddy\\hooks\\ → 拦（旧判据恒放行的负例·反馈#11主病灶）",
                  w_write[0] == 2)
@@ -744,10 +900,16 @@ def self_test():
                  run(bp("cp C:\\tmp\\x.py C:\\Users\\u\\.workbuddy\\hooks\\y.py"))[0] == 2)
             case("W5 [Win模拟] Bash cp 引号内 C:/ 正斜杠盘符路径 → 拦",
                  run(bp('cp "C:/tmp/x.py" "C:\\Users\\u\\.workbuddy\\hooks\\y2.py"'))[0] == 2)
-            # 留痕放行：真实文件落在 cwd（=tmp）下字面名 "C:\Users\u\.cache\..."（macOS 合法文件名）
-            _mk = os.path.join(tmp, "C:\\Users\\u\\.cache\\skill_gate")
-            os.makedirs(_mk, exist_ok=True)
-            open(os.path.join(_mk, "core.active"), "w").close()
+            # v0.15：折叠语义的侧信道负例——管辖根写成大小写变异（.WORKBUDDY）必须仍拦，
+            #   否则"normcase 归一"只给放行面开门、不给拦截面开门＝不对称漏洞（真机同形状由 CI 腿验）
+            case("W9 [v0.15 Win模拟] 大小写变异管辖根 .WORKBUDDY\\hooks\\z.py → 拦（折叠不并拦截面）",
+                 run(wp("C:\\Users\\u\\.WORKBUDDY\\hooks\\z.py"))[0] == 2)
+            # 留痕放行（v0.16 宿主无关）：标记串与 MARKER_DIR 同形状，落点用**真宿主** os.path 拼，
+            #   POSIX=tmp 下一个含反斜杠的字面文件名 / Windows=tmp\.cache\skill_gate\core.active；
+            #   ⛔用组内 ntpath 拼盘符绝对路径（真机上会写到沙盒外，跨副本泄漏）。
+            _mfull = _old_path.join(tmp, ".cache\\skill_gate\\core.active")
+            os.makedirs(_old_path.dirname(_mfull), exist_ok=True)
+            open(_mfull, "w").close()
             case("W6 [Win模拟] core.active 留痕后同路径 → 放（留痕通道跨端有效）",
                  run(wp("C:\\Users\\u\\MC\\脚本中心\\search_kb.py"))[0] == 0)
             # MUT2：hit_scope 退回旧 `startswith(pre + "/")` 判据 ⇒ W1 同形状必须翻绿
@@ -767,6 +929,19 @@ def self_test():
             globals()["hit_scope"] = _old_hit
             case("MUT2 hit_scope 退回旧 startswith(pre+\"/\") 判据→W1 同形状翻绿（旧判据负例可复现·修复承重）",
                  w_mut[0] == 0)
+            # ── v0.16 沙盒不外溢闸（真机 Windows 泄漏案根治·同字节两副本一绿一红）──
+            # 病根：本组曾把 MARKER_DIR 写成宿主绝对路径 "C:\\Users\\u\\..."。POSIX 下它是 cwd 相对的
+            #   字面名（困在沙盒里），真机 Windows 下它是真实盘路径 ⇒ 夹具种的 core.active 跨副本存活，
+            #   下一份副本的 W3（core 域）读到留痕即放行＝判据翻空（CI run 50046373064 实锤 41/42）。
+            # 闸：夹具生效中的留痕根解析后必须落在本轮 tmp 沙盒内（realpath 防软链伪装）。
+            def _marker_in_sandbox(mdir):
+                ap = _old_path.realpath(_old_path.join(os.getcwd(), mdir.replace("\\", "/")))
+                root = _old_path.realpath(tmp)
+                return ap == root or ap.startswith(root + _old_path.sep)
+            case("W10 [v0.16] Win模拟组留痕根解析后仍在 tmp 沙盒内（不外溢·真机泄漏负例锚）",
+                 _marker_in_sandbox(globals()["MARKER_DIR"]))
+            case("MUT3 留痕根指到沙盒外→W10 同判据翻红（外溢检测有分辨力·非恒真）",
+                 not _marker_in_sandbox(_old_path.dirname(tmp)))
         finally:
             os.path = _old_path
             os.chdir(_old_cwd)

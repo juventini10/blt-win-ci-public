@@ -470,20 +470,48 @@ def _maybe_promote(date_str, ev_path, session):
     low_ev = (ev_path or "").lower()
     if any(t in low_ev for t in ("/tmp/", "/var/folders/", "selftest")):
         return
-    promote_script = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "知识联邦引擎", "scripts", "promote_card_citations.py"
-    )
-    if not os.path.isfile(promote_script):
+    _cands = [os.path.join(os.path.dirname(os.path.abspath(__file__)),
+               "知识联邦引擎", "scripts", "promote_card_citations.py")]
+    _rp = os.environ.get("BULUOTUO_RUNTIME_PATHS")
+    if _rp and os.path.isfile(_rp):
+        try:
+            import json as _json
+            _kb = (_json.load(open(_rp, encoding="utf-8")) or {}).get("kb_engine")
+            if _kb:
+                _cands.append(os.path.join(_kb, "scripts", "promote_card_citations.py"))
+        except Exception:
+            pass
+    promote_script = next((p for p in _cands if os.path.isfile(p)), None)
+    if not promote_script:
+        print("[PROMOTE:SKIP] promote_card_citations.py 两处候选均不可达", file=sys.stderr)
         return
     try:
         env = os.environ.copy()
         env["JUDGMENT_SHIFT_EVENTS"] = ev_path
-        subprocess.run(
-            [sys.executable, promote_script, "--skip-scan-citations", "--date", date_str],
-            capture_output=True, text=True, timeout=8, env=env,
-        )
-    except Exception:
-        pass
+        cmd = [sys.executable, promote_script, "--skip-scan-citations", "--date", date_str]
+        if os.environ.get("PROMOTE_SYNC") == "1":
+            subprocess.run(
+                cmd,
+                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                timeout=30, env=env,
+            )
+        else:
+            # 2026-12-25 P1 活体防腐：有新改判引用时 promote 会串联 derive+sync 扫 1385+ 卡，
+            # 耗时常超 8s 导致 Stop 钩子（adapter 10s 墙）反复报 TimeoutExpired。改为独立会话后台拉起
+            # （promote 内自带 fcntl/msvcrt 写锁幂等），Stop 钩子毫秒级返回零阻塞。
+            detach_kw = ({"creationflags": 0x00000008 | 0x00000200}
+                         if os.name == "nt" else {"start_new_session": True})
+            subprocess.Popen(
+                cmd,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                env=env,
+                **detach_kw,
+            )
+    except Exception as _e:
+        print("[PROMOTE:WARN] 改判卡晋升回调失败(%s): %s" % (type(_e).__name__, _e),
+              file=sys.stderr)
 
 
 def self_test():
@@ -675,8 +703,10 @@ def _host_mounted(host, cfg_path, cfg_txt):
     if "record_card_trigger" in cfg_txt:
         return True
     extra_probes = {
+        # 作者布局路径仅作「兼容探测」：os.path.isfile 缺失即跳过，doctor() 对该端按未挂载如实显形
+        # （⛔不作为唯一真源，端用户机布局不同也不会误报挂载）。
         "qoder-cn": [os.path.expanduser("~/.qoder-cn/stop_hooks_registry.json")],
-        "workbuddy": [os.path.expanduser("~/WorkBuddy/开发/p2_hook_aggregator/stop_hooks_registry.json")],
+        "workbuddy": [os.path.expanduser("~/WorkBuddy/开发/p2_hook_aggregator/stop_hooks_registry.json")],  # ratchet:allow-sibling
         "qoder-desktop": [os.path.expanduser("~/.qoder/stop_chain_manifest.json")],
         "antigravity": [os.path.expanduser("[记忆共享中心]/脚本中心/antigravity_hook_adapter.py")],
         "hermes": [

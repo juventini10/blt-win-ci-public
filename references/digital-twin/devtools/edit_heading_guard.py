@@ -16,6 +16,9 @@
 #     -> violation exit 1, ok exit 0
 # Boundary: only blocks "old first line is structural AND new lost that exact line";
 #   heading renames need human review -- this guard only targets the exact 4-time incident shape.
+# version: v0.4（2026-12-20 ZCode·钩子高效管理轮）：hook 模式拦截理由**同时写 stderr**——ZCode 把 exit 2 的
+#   stderr 作为报错回给模型、stdout 不回传（新会话实证：模型只收到「PreToolUse:Edit hook error: [command hidden]:
+#   No stderr output」，不知道为什么被拦）；stdout 照旧（他端与既有日志口径不变），CLI 模式不变。
 # version: v0.3（2026-10-27 GitHub issue#8 外部反馈根治·tiger5325）：re.split 位置 maxsplit
 #   → 关键字 maxsplit=1（Python 3.13 起位置传参发 DeprecationWarning·守卫是「报告制」，告警
 #   混进 stdout/stderr 会被产品回执记成异常证据的近邻·排查真崩时易误判）。全版本行为不变·
@@ -26,6 +29,7 @@
 try:
     import sys; sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8")
 except Exception: pass
+__version__ = "v0.4"  # 机器可读版本位（2026-12-20·ZCode·拦截理由同时写 stderr）·与头注 version 同源
 import sys
 import json
 import re
@@ -141,6 +145,8 @@ def main():
             reason = check(old_string, new_string)
             if reason:
                 print(reason)
+                # v0.4：ZCode 只把 exit 2 的 stderr 回给模型（stdout 不回传）⇒ 理由同时写 stderr；他端口径不变
+                print(reason, file=sys.stderr)
                 sys.exit(2)
             sys.exit(0)
 

@@ -65,7 +65,7 @@ gate: "python3 [记忆共享中心]/脚本中心/spec_gate.py --check"
 | 评估打分 / S 级判定 | [标准规范 §6](Skill标准规范.md) → [设计模式 §4-5](Skill设计模式.md) | 06（除非 T5 项异常） |
 | 排查评估分虚高 / 假绿 / 漏检 | [标准规范 §6](Skill标准规范.md) → [机检（防说谎·可复用件）](pages/09-orchestration.md#§机检（防说谎·可复用件）) → [反哺规则](pages/07-feedback-rules.md) | 01 |
 | 选设计模式 / 类型 | [设计模式 §1-2](Skill设计模式.md) | 02 / 03 |
-| 查“为什么这么定” / 历史 | [CHANGELOG](references/CHANGELOG.md) → 对应页面 → [Poka-Yoke](pages/01-poka-yoke.md) | 全部 |
+| 查“为什么这么定” / 历史 | [CHANGELOG](CHANGELOG.md) → 对应页面 → [Poka-Yoke](pages/01-poka-yoke.md) | 全部 |
 | 维护本规范本身 | 本文件 §维护契约 → 改对应页 → 跑 `spec_gate.py --check` | — |
 
 ---
@@ -123,7 +123,7 @@ gate: "python3 [记忆共享中心]/脚本中心/spec_gate.py --check"
 
 1. **路径声明**：一个 Skill 有多个执行路径 / 模式时，被触发后第一条回复必须声明 `{Skill名} {路径}已启动`。未声明 = 未触发。
 2. **五级标注**：写 SKILL.md 用 ✅DO / ☑SHOULD / MAY / ☑SHOULD NOT / ⛔DO NOT；元文档可用 CRITICAL / NEVER / MUST。
-3. **历史不入正文**：变更历史只住 [CHANGELOG.md](references/CHANGELOG.md)；正文只留版本字段与一行指针。
+3. **历史不入正文**：变更历史只住 [CHANGELOG.md](CHANGELOG.md)；正文只留版本字段与一行指针。
 4. **锚点用节名**：跨文件引用写 `path#§节名`；⛔行号锚。
 5. **机检收口**：改本规范任何页后必须跑 `spec_gate.py --check`；红 = 未完成。
 6. **用户称谓中立**：SKILL.md 与 references 执行文本对使用者的称呼统一为「用户」；⛔出现作者私人称呼。历史账（CHANGELOG.md）与逐字原话豁免。机检：`python3 [记忆共享中心]/脚本中心/skill_neutrality_check.py`（绿才能发布）。
@@ -136,7 +136,7 @@ gate: "python3 [记忆共享中心]/脚本中心/spec_gate.py --check"
 1. 改**一页**（不要顺手改其他页）。
 2. 若新增 / 删除页：同步本文件“任务 → 最小读取集”和“页面目录”。
 3. 更新该页 frontmatter 的 `read_when` / `not_for` / `source_sections`。
-4. 在 [CHANGELOG.md](references/CHANGELOG.md) 顶部加一条（版本、日期、为什么）。
+4. 在 [CHANGELOG.md](CHANGELOG.md) 顶部加一条（版本、日期、为什么）。
 5. 跑：
 
    ```bash
@@ -176,7 +176,7 @@ gate: "python3 [记忆共享中心]/脚本中心/spec_gate.py --check"
 ## 配套规范
 
 - 话术质量：[`../指令编写规范.md`](../指令编写规范.md)
-- 发布流程：[`../../04_系统文件设计/安装包设计哲学/02-发版执行手册.md`](../../04_系统文件设计/安装包设计哲学/02-发版执行手册.md)
+- 发布流程：作者侧工程档案《安装包设计哲学 · 发版执行手册》（不随包分发，⛔按文件路径索引）
 - 冻结投影（clock-loop 消费）：`技能配置/clock-loop/references/skill-arch-standard.md`
   - 只有评估标准 / 反模式 / 维度变更才重固化；**纯版式重排不重建**，只更新投影头部的 `source_version` 指针。
 

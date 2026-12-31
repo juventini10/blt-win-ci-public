@@ -182,7 +182,7 @@ class Patrol:
         else:
             try:
                 _ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                PENDING_FILE.write_text("生成时间: %s\n\n%s\n" % (_ts, msg), encoding="utf-8")
+                PENDING_FILE.write_text("生成时间: %s\n\n%s\n" % (_ts, msg), encoding="utf-8", newline="\n")
                 self.log(f"[触达] 告警已记录（{joined}）·pending·待会话内转述")
             except OSError as exc:
                 # 失败显形：连留痕都写不进=巡检异常级告警，进日志显眼

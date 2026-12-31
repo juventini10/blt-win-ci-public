@@ -1,6 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# version: v0.3（2026-11-28·同任务告警续轮识别）：新增 is_hook_alert，供注入器与 Stop 守卫跳过重复模板/规则重算。
+# version: v0.5（2026-12-26·ZCode）：新增反向登记名册 ARGV_INTENTIONAL_TEXT——宿主指纹判 json、配置故意让该脚本走 text 的
+#   （script, event）。ZCode 的聚合器入口自己出 JSON 信封，成员一律 --hook-protocol=text，成员进程又继承宿主的 ZCODE_ 环境
+#   ⇒ 指纹判 json/zcode，与 argv 的 text 不一致 ⇒ 每轮 5 条 conflict（2026-12-20 当日台账 23 行）＝假告警淹没真冲突。
+#   登记后 conflict 归 False、reason 尾缀 `:intentional`；名册真源＝ups_aggregator.py 的 ZCODE_PROVIDERS，自测 T34 对账。
+# 前版：v0.4（2026-12-18·Qoder Desktop）：emit 新增 `extra` 通道（信封附加字段·**按事件分档白名单**），
+#   承接 `hookSpecificOutput.sessionTitle`——本端运行时已实测实现该正门（详 接入记录-Qoder Desktop §二.2）。
+#   text 形态下 extra 只能丢弃，故**丢弃事实进台账**（extra_dropped·非静默）；
+#   台账只记键名⛔记值（标题源自用户首轮话头＝隐私面）；配置显式 argv 覆盖指纹且已登记的
+#   （script,event）⇒ 不打 conflict 假告警，改在 reason 尾缀 `:intentional` 显形。
+# 前版：v0.3（2026-11-28·同任务告警续轮识别）新增 is_hook_alert，供注入器与 Stop 守卫跳过重复模板/规则重算。
 """hook_protocol.py — UserPromptSubmit 注入钩子的「输出协议」单一真源适配器。
 
 ## v0.2 病根（2026-10-07·你「上岗回复老不按模板」三问根治）
@@ -102,8 +111,44 @@ TEXT_HOSTS_BY_PATH = {
     "/.qwenworkcn/": "qwenwork",  # 2026-11-30 Qwen Work（千问办公）端·载荷 transcript_path 含端根（text 形态·argv 显式声明仍最高优先）
 }
 
-LEDGER = os.path.expanduser("[记忆共享中心]/脚本中心/logs/runtime/hook_protocol_ledger.jsonl")
+# 台账落点可改道（HOOK_PROTOCOL_LEDGER）：隔离压测必需（铁律-014「未隔离验证绝不直跑真实文件」）——
+# 本模块的自测会写台账，且保留段做了整文件重写，并发生产钩子在场时有改道口才不会碰真实文件。
+LEDGER = os.environ.get(
+    "HOOK_PROTOCOL_LEDGER",
+    os.path.expanduser("[记忆共享中心]/脚本中心/logs/runtime/hook_protocol_ledger.jsonl"))
 MAX_LEDGER_LINES = 2000
+
+# ── 信封附加字段（v0.4·2026-12-18）────────────────────────────────────────
+# 真源取证＝本机 `qoder-worker-runtime.obf.mjs`：UserPromptSubmit 的信封 schema
+# `XHc=object({hookEventName:literal("UserPromptSubmit"),prompt?,sessionTitle?,additionalContext?})`，
+# 消费链 `sde.getSessionTitle()` → `persistSessionTitle` → `recordCustomTitle` + `emitSessionTitleChanged`
+# （偏移 @6906918／@7826130／@14853960，2026-12-18 实扫）。
+# ⛔按事件分档白名单，⛔用一张全局键表——多送一个该事件 schema 不认的键＝整块
+# `L6e.safeParse` 失败，strict 模式（`schemaFailureMode ?? "strict"`）下该钩子输出被整体丢弃，
+# 病征不是"标题没改"而是"这轮注入全没了"。
+ENVELOPE_EXTRA_KEYS = {USER_PROMPT_SUBMIT: frozenset({"sessionTitle"})}
+ENVELOPE_EXTRA_MAXLEN = 120
+
+# 配置端「故意用 argv 覆盖路径指纹」的登记名单（(script, event)）。
+# 病防：指纹表记的是"这端历史上实测吃 text"，不是"这端只能吃 text"；把有意的形态升级
+# 每轮标成 conflict ⇒ 假告警淹没真冲突。新增此类覆盖必须在此登记一行，⛔靠容忍绕过。
+ARGV_INTENTIONAL_JSON = {("ups_aggregator.py", USER_PROMPT_SUBMIT)}
+# 反方向登记（v0.5·2026-12-26·ZCode）：宿主载荷或 env 指纹判成 json，而配置故意让该脚本走 text。
+# 病：聚合器成员一律裸文本（信封只由聚合器出一个），成员进程继承宿主 ZCODE_ 环境 ⇒ 每轮都标 conflict。
+# 名册真源＝内容创作/ups_aggregator.py 的 ZCODE_PROVIDERS；往那里加 zcode 成员必须同步登记这里（自测 T34 对账）。
+ARGV_INTENTIONAL_TEXT = {
+    ("doenglingz_inject_prompt.py", USER_PROMPT_SUBMIT),
+    ("rule_fragment_inject.py", USER_PROMPT_SUBMIT),
+    ("kb_inject_prompt.py", USER_PROMPT_SUBMIT),
+    ("route_inject_prompt.py", USER_PROMPT_SUBMIT),
+    ("route_miss_feeder.py", USER_PROMPT_SUBMIT),
+    ("position3_notify.py", USER_PROMPT_SUBMIT),
+    ("secret_key_guard.py", USER_PROMPT_SUBMIT),
+    ("ttl_expiry_guard.py", USER_PROMPT_SUBMIT),
+    ("session_tail_inject.py", USER_PROMPT_SUBMIT),
+    ("zcode_title_namer.py", USER_PROMPT_SUBMIT),
+    ("pending_alert_feeder.py", USER_PROMPT_SUBMIT),  # 2026-12-26 端内件：收尾待报喂数（ZCode 名册第 11 件）
+}
 
 # ── 派发心跳（2026-09-21 端用户连坐案例）──────────────────────────────────
 # 路径单一真源：guard_heartbeat_check.py 动态对账本常量（--selfcheck 漂移绊线）。
@@ -248,7 +293,8 @@ def detect(payload=None, argv=None):
     return mode, host, reason, conflict
 
 
-def _ledger(mode, host, reason, conflict, ctx, payload, event, script):
+def _ledger(mode, host, reason, conflict, ctx, payload, event, script,
+            extra_keys=None, extra_dropped=None):
     try:
         os.makedirs(os.path.dirname(LEDGER), exist_ok=True)
         rec = {
@@ -262,6 +308,9 @@ def _ledger(mode, host, reason, conflict, ctx, payload, event, script):
             "bytes": len(ctx or ""),
             "payload_keys": sorted(payload.keys()) if isinstance(payload, dict) else [],
             "qoder_env": _qoder_env_keys(),
+            # v0.4：只记键名不记值（标题源自用户首轮话头＝隐私面），⛔落 title 明文
+            "extra_keys": sorted(extra_keys or []),
+            "extra_dropped": sorted(extra_dropped or []),
             # probe=手工单元测行（HOOK_PROTOCOL_TEST=1 导出）→ 不参与守卫对账，防测试数据假绿/假红
             "probe": bool(os.environ.get("HOOK_PROTOCOL_TEST")),
         }
@@ -281,20 +330,56 @@ def _ledger(mode, host, reason, conflict, ctx, payload, event, script):
         pass
 
 
-def emit(ctx, payload=None, argv=None, event=USER_PROMPT_SUBMIT, script=""):
-    """按判定协议输出 ctx 并留痕，返回 mode。空 ctx 只留痕不输出。"""
+def _clean_extra(extra, event):
+    """信封附加字段清洗：只收该事件 schema 认的键、且值是非空字符串，压平空白并截长。
+
+    ⛔ 不做类型宽限（int/None 一律弃）——宿主侧 `sessionTitle` 判据是
+    `typeof A == "string"`，非字符串送过去＝整块信封 schema 校验失败被丢。
+    """
+    out = {}
+    if not isinstance(extra, dict):
+        return out
+    allowed = ENVELOPE_EXTRA_KEYS.get(event) or frozenset()
+    for k, v in extra.items():
+        if k not in allowed or not isinstance(v, str):
+            continue
+        s = " ".join(v.split())
+        if s:
+            out[k] = s[:ENVELOPE_EXTRA_MAXLEN]
+    return out
+
+
+def emit(ctx, payload=None, argv=None, event=USER_PROMPT_SUBMIT, script="", extra=None):
+    """按判定协议输出 ctx 并留痕，返回 mode。空 ctx 只留痕不输出。
+
+    `extra`（v0.4）＝信封附加字段（如 sessionTitle），仅 json 形态能承载；
+    text 形态下它**必然被弃**⇒ 弃用事实进台账（extra_dropped），⛔不静默降级。
+    """
     try:
         mode, host, reason, conflict = detect(payload, argv)
     except Exception:
         mode, host, reason, conflict = "text", "", "detect-error", False
-    _ledger(mode, host, reason, conflict, ctx, payload, event, script)
-    if not ctx:
-        return mode
+    # extra 只在 json 形态下才谈得上"进信封"——text 形态整包弃（dropped 覆盖全部键）
+    envelope_extra = _clean_extra(extra, event) if mode == "json" else {}
+    dropped = sorted(k for k in extra if k not in envelope_extra) if isinstance(extra, dict) else []
+    if conflict and mode == "json" and (script, event) in ARGV_INTENTIONAL_JSON:
+        # 配置故意覆盖指纹（登记在册）⇒ 不标冲突，改在 reason 显形，⛔留成每轮假告警
+        conflict, reason = False, reason + ":intentional"
+    if conflict and mode == "text" and host == "zcode" and (script, event) in ARGV_INTENTIONAL_TEXT:
+        # 反方向（v0.5）：登记在册的 zcode 成员走 text ⇒ 同样不标冲突，只在 reason 显形
+        conflict, reason = False, reason + ":intentional"
+    _ledger(mode, host, reason, conflict, ctx, payload, event, script,
+            extra_keys=sorted(envelope_extra), extra_dropped=dropped)
     if mode == "json":
-        sys.stdout.write(json.dumps(
-            {"hookSpecificOutput": {"hookEventName": event, "additionalContext": ctx}},
-            ensure_ascii=False))
-    else:
+        if not ctx and not envelope_extra:
+            return mode
+        body = {"hookEventName": event}
+        if ctx:
+            body["additionalContext"] = ctx
+        body.update(envelope_extra)
+        sys.stdout.write(json.dumps({"hookSpecificOutput": body}, ensure_ascii=False))
+        return mode
+    if ctx:
         sys.stdout.write(ctx)
     return mode
 
@@ -559,6 +644,7 @@ def self_test():
     WB = {"hook_event_name": USER_PROMPT_SUBMIT, "session_id": "b",
           "transcript_path": "/Users/y/.workbuddy/traces/t.jsonl", "prompt": "p"}
 
+    _zc_base = {k: os.environ.pop(k, None) for k in ("ZCODE_SESSION_ID", "ZCODE_PROJECT_DIR")}  # v0.5：先摘掉，finally 还原
     chk("T1 本端载荷→json", detect(CN, argv=[])[0] == "json")
     chk("T2 本端载荷 host=qodercn", detect(CN, argv=[])[1] == "qodercn")
     chk("T3 WB 载荷→text（零回归负例）", detect(WB, argv=[])[0] == "text")
@@ -632,25 +718,132 @@ def self_test():
         chk("T12 probe 标记隔离生效", last.get("probe") is True)
     finally:
         os.environ.pop("HOOK_PROTOCOL_TEST", None)
-    with open(LEDGER, encoding="utf-8") as f:
-        rows = [l for l in f if l.strip()]
-    kept = [l for l in rows if '"hook_protocol_selftest"' not in l]
-    if len(kept) != len(rows):  # 自测行不留在生产台账（防自污染·同 S022 廉价命中教训）
-        with open(LEDGER, "w", encoding="utf-8") as f:
-            f.writelines(kept)
     chk("T19 规则可见性告警识别为同任务续轮", is_hook_alert("[规则可见性·abc] 漏列规则"))
     chk("T20 用户真实方括号输入不误判", not is_hook_alert("[规则可见性] 是我要讨论的概念"))
     # T21/T22（2026-11-30 Qwen Work 端实证·串端污染负例）：
     #   病根＝指纹扫 prompt 正文 ⇒ 提示词提到别端根路径即被误判成别端（台账 host 串端）。
     #   正例：本端路径字段 ⇒ 判本端；负例：正文含别端根路径 ⇒ **不得**判别端。
-    _p_qwk = {"cwd": "~/开发",
-              "transcript_path": "~/.qwenworkcn/projects/-Users-x/s.jsonl",
+    _p_qwk = {"cwd": "/Users/y/dev",
+              "transcript_path": "/Users/y/.qwenworkcn/projects/-Users-x/s.jsonl",
               "prompt": "顺便看看 ~/.qoder/settings.json 怎么写的"}
     chk("T21 路径字段判本端（正文含他端路径不串端）",
         _text_fingerprint_host(_p_qwk) == "qwenwork")
-    _p_no_path = {"cwd": "~/开发", "prompt": "看 ~/.gemini/config/hooks.json"}
+    _p_no_path = {"cwd": "/Users/y/dev", "prompt": "看 ~/.gemini/config/hooks.json"}
     chk("T22 无路径字段时正文不参与指纹（不得判他端）",
         _text_fingerprint_host(_p_no_path) == "")
+    # ── v0.4 信封附加字段（sessionTitle 通道）回归夹具（2026-12-18）────────────
+    # 本端 Qoder Desktop 路径指纹＝text（历史实测），标题通道靠配置显式声明 json 打开；
+    # 因此这组夹具既要证"extra 能进信封"，也要证"argv 覆盖指纹不产假冲突告警"。
+    QD = {"hook_event_name": USER_PROMPT_SUBMIT, "session_id": "c",
+          "transcript_path": "/Users/y/.qoder/projects/x/c.jsonl", "prompt": "p"}
+    chk("T23 本端路径指纹默认仍 text（不翻全局表）", detect(QD, argv=[])[0] == "text")
+    os.environ["HOOK_PROTOCOL_TEST"] = "1"
+    try:
+        buf4 = _io.StringIO()
+        with contextlib.redirect_stdout(buf4):
+            emit("CTX", payload=QD, argv=["--hook-protocol=json"], script="hook_protocol_selftest",
+                 extra={"sessionTitle": "261218 | 研究 | 标题通道"})
+        d4 = json.loads(buf4.getvalue())
+        chk("T24 json+argv 覆盖 → 信封携带 sessionTitle",
+            d4["hookSpecificOutput"]["sessionTitle"] == "261218 | 研究 | 标题通道"
+            and d4["hookSpecificOutput"]["additionalContext"] == "CTX")
+        with open(LEDGER, encoding="utf-8") as f:
+            last4 = json.loads([l for l in f if l.strip()][-1])
+        chk("T25 台账记 extra_keys 且⛔不落标题明文",
+            last4.get("extra_keys") == ["sessionTitle"] and "261218" not in json.dumps(last4))
+
+        # text 形态下 extra 必弃，但弃用事实要显形（⛔静默降级）
+        buf5 = _io.StringIO()
+        with contextlib.redirect_stdout(buf5):
+            emit("CTX", payload=WB, argv=[], script="hook_protocol_selftest",
+                 extra={"sessionTitle": "should-be-dropped"})
+        with open(LEDGER, encoding="utf-8") as f:
+            last5 = json.loads([l for l in f if l.strip()][-1])
+        chk("T26 text 形态 → 裸文本输出且台账 extra_dropped 记键",
+            buf5.getvalue() == "CTX" and last5.get("extra_dropped") == ["sessionTitle"])
+
+        # 类型/键名/事件三重闸：非字符串、非白名单键、非 UPS 事件 ⇒ 一律不进信封
+        buf6 = _io.StringIO()
+        with contextlib.redirect_stdout(buf6):
+            emit("CTX", payload=CN, argv=[], script="hook_protocol_selftest",
+                 extra={"sessionTitle": 123, "unknownKey": "x"})
+        d6 = json.loads(buf6.getvalue())["hookSpecificOutput"]
+        chk("T27 非字符串值/非白名单键一律弃（防整块 schema 校验失败）",
+            "sessionTitle" not in d6 and "unknownKey" not in d6 and d6["additionalContext"] == "CTX")
+        buf7 = _io.StringIO()
+        with contextlib.redirect_stdout(buf7):
+            emit("CTX", payload=CN, argv=[], event="Stop", script="hook_protocol_selftest",
+                 extra={"sessionTitle": "261218 | x"})
+        d7 = json.loads(buf7.getvalue())["hookSpecificOutput"]
+        chk("T28 Stop 事件不承载 sessionTitle（按事件分档白名单）",
+            "sessionTitle" not in d7)
+        # 空 ctx + 有 title 仍要出信封（首轮无注入内容但标题可送）
+        buf8 = _io.StringIO()
+        with contextlib.redirect_stdout(buf8):
+            emit("", payload=QD, argv=["--hook-protocol=json"], script="hook_protocol_selftest",
+                 extra={"sessionTitle": "only-title"})
+        chk("T29 空 ctx + 有 title → 仍产出信封",
+            json.loads(buf8.getvalue())["hookSpecificOutput"]["sessionTitle"] == "only-title")
+        # 登记的有意覆盖 ⇒ conflict 归 False 且 reason 显形（⛔留每轮假告警）
+        buf9 = _io.StringIO()
+        with contextlib.redirect_stdout(buf9):
+            emit("CTX", payload=QD, argv=["--hook-protocol=json"], script="ups_aggregator.py")
+        with open(LEDGER, encoding="utf-8") as f:
+            last9 = json.loads([l for l in f if l.strip()][-1])
+        chk("T30 已登记的有意覆盖不打冲突假告警",
+            last9.get("conflict") is False and last9.get("reason", "").endswith(":intentional"))
+        # 未登记的脚本同样覆盖 ⇒ 仍标冲突（有意名单⛔扩成通用容忍）
+        buf10 = _io.StringIO()
+        with contextlib.redirect_stdout(buf10):
+            emit("CTX", payload=QD, argv=["--hook-protocol=json"], script="hook_protocol_selftest")
+        with open(LEDGER, encoding="utf-8") as f:
+            last10 = json.loads([l for l in f if l.strip()][-1])
+        chk("T31 未登记脚本的覆盖仍标 conflict（名单不被稀释）", last10.get("conflict") is True)
+        # v0.5：反向登记（指纹 json/zcode、argv text）
+        _zc = {k: os.environ.get(k) for k in ("ZCODE_SESSION_ID", "ZCODE_PROJECT_DIR")}
+        os.environ["ZCODE_SESSION_ID"] = "selftest-zcode"
+        try:
+            _P = {"prompt": "自测", "session_id": "s"}
+            with contextlib.redirect_stdout(_io.StringIO()):
+                emit("CTX", payload=_P, argv=["--hook-protocol=text"], script="ttl_expiry_guard.py")
+            with open(LEDGER, encoding="utf-8") as f:
+                last32 = json.loads([l for l in f if l.strip()][-1])
+            chk("T32 已登记的 zcode 成员走 text 不打冲突假告警",
+                last32.get("mode") == "text" and last32.get("host") == "zcode"
+                and last32.get("conflict") is False and last32.get("reason", "").endswith(":intentional"))
+            with contextlib.redirect_stdout(_io.StringIO()):
+                emit("CTX", payload=_P, argv=["--hook-protocol=text"], script="hook_protocol_selftest")
+            with open(LEDGER, encoding="utf-8") as f:
+                last33 = json.loads([l for l in f if l.strip()][-1])
+            chk("T33 未登记的 zcode 脚本走 text 仍标 conflict", last33.get("conflict") is True)
+            _ua = os.path.join(os.path.dirname(os.path.abspath(__file__)), "内容创作", "ups_aggregator.py")
+            if os.path.isfile(_ua):
+                import re as _re  # 本件顶层不引 re；T34 只在这里用
+                _m = _re.search(r"ZCODE_PROVIDERS\s*=\s*\[(.*?)\n\]", open(_ua, encoding="utf-8").read(), _re.S)
+                _names = {os.path.basename(p) for p in _re.findall(r"""["']([^"']+\.py)["']""", _m.group(1))} if _m else set()
+                _reg = {_s for _s, _e in ARGV_INTENTIONAL_TEXT if _e == USER_PROMPT_SUBMIT}
+                chk("T34 聚合器 zcode 名册成员都在反向登记册（加成员忘登记即红）", bool(_names) and _names <= _reg)
+            else:
+                sys.stdout.write("  ⏭ T34 跳过（同目录下找不到 内容创作/ups_aggregator.py）\n")
+        finally:
+            for _k, _v in _zc.items():
+                if _v is None:
+                    os.environ.pop(_k, None)
+                else:
+                    os.environ[_k] = _v
+    finally:
+        os.environ.pop("HOOK_PROTOCOL_TEST", None)
+        for _k, _v in _zc_base.items():  # v0.5：自测与跑在哪个端无关（ZCode 会话内 ZCODE_ 环境会让 T7 假红）
+            if _v is None:
+                os.environ.pop(_k, None)
+            else:
+                os.environ[_k] = _v
+    with open(LEDGER, encoding="utf-8") as f:
+        rows = [l for l in f if l.strip()]
+    kept = [l for l in rows if '"hook_protocol_selftest"' not in l]
+    if len(kept) != len(rows):
+        with open(LEDGER, "w", encoding="utf-8") as f:
+            f.writelines(kept)
     print("自测结果：%d 通过 / %d 失败（自测行已从生产台账剔除）" % (ok, fail))
     return 0 if fail == 0 else 1
 

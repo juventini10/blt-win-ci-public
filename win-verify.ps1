@@ -1,7 +1,7 @@
 ﻿# ============================================================
 # win-verify.ps1 — 布洛陀·全平台安装包 v2.0 Windows 真机 harness (windows-latest)
 # 母本: v1.7.2 win-verify.ps1（2026-09-23 E2 派生·derive_win_harness_v2.py 机械改造，⛔手抄双本账）
-# 正例 T1-T18: 包内 Windows 资产真实可用性 + v2 平台矩阵（T17/T18=capability 驱动 dry-run/fail-loud）
+# 正例 T1-T24: 包内 Windows 资产真实可用性 + v2 平台矩阵（T17/T18=capability 驱动 dry-run/fail-loud）
 # 反例 V1-V15 : 断言"应有的行为"，未修则 FAIL 检出
 # v2 差异: Skill 名单动态枚举(⛔硬编码) / INSTALL.md 缺失时 V2/V3/V6 显式 SKIP（F 阶段补齐后自动生效）
 # 注意: 本文件必须 UTF-8 with BOM（PS5.1 中文兼容）
@@ -754,6 +754,76 @@ foreach ($d in @((Join-Path $PKG "references/scripts"), (Join-Path $PKG "referen
 }
 
 Write-Host ""
+info "T23: 机器记忆写入口正反例..."
+$memoryChecker = Join-Path $PKG "references/scripts/memory_instruction_check.py"
+if (-not $py -or -not (Test-Path -LiteralPath $memoryChecker)) {
+  no "T23 解释器或机器记忆检查器缺失，不能记为通过"
+} else {
+  & $py -B $memoryChecker --self-test *> (Join-Path $SB "t23_memory.log")
+  if ($LASTEXITCODE -eq 0) { ok "T23 机器记忆写入口正反例通过" }
+  else { no "T23 机器记忆写入口失败 rc=$LASTEXITCODE"; Get-Content -Encoding UTF8 (Join-Path $SB "t23_memory.log") | Select-Object -Last 12 }
+}
+
+info "T24: 真实页面变更不得被回执放行..."
+if (-not $py) {
+  no "T24 解释器缺失，不能记为通过"
+} else {
+  $receiptProbe = Join-Path $SB "t24_receipt.py"
+  $receiptCode = @'
+import json, pathlib, subprocess, sys, tempfile
+pkg = pathlib.Path(sys.argv[1])
+scripts = pkg / 'references/skills/triwich/scripts'
+sys.path.insert(0, str(scripts))
+import page_receipt_guard as guard
+with tempfile.TemporaryDirectory(prefix='receipt-win-', dir=sys.argv[2]) as td:
+    root = pathlib.Path(td)
+    (root / 'pages').mkdir()
+    for name in ('p05-assumption-gates.md', 'p0-step0.md'):
+        (root / 'pages' / name).write_bytes('---\nversion: 1.0\n---\nbody\n'.encode('utf-8'))
+    subprocess.run([sys.executable, '-B', str(scripts / 'make_manifest.py'), 'build', '--root', str(root)], check=True)
+    table = {e['path']: e['fingerprint'] for e in json.loads((root / 'pages/manifest.json').read_text(encoding='utf-8'))['pages']}
+    key = root / 'step0-determination-20991231_235900.md'
+    key.write_text('三明智 L1\n已读 pages/p05-assumption-gates.md @' + table[guard.ALWAYS] + '\n', encoding='utf-8')
+    assert guard.check(str(key), str(root))[0] == 'OK', 'valid receipt rejected'
+    victim = root / 'pages/p0-step0.md'
+    original = victim.read_bytes()
+    victim.write_bytes(original + b'tampered\n')
+    status, detail = guard.check(str(key), str(root))
+    assert status == 'FAIL' and '表内≠重算' in detail, 'changed real page accepted'
+    victim.unlink()
+    status, detail = guard.check(str(key), str(root))
+    assert status == 'FAIL' and '页丢失' in detail, 'deleted real page accepted'
+    victim.write_bytes(original)
+    assert guard.check(str(key), str(root))[0] == 'OK', 'restored page rejected'
+print('RECEIPT-WIN:PASS valid/tamper/delete/restore')
+'@
+  [System.IO.File]::WriteAllText($receiptProbe, $receiptCode, (New-Object System.Text.UTF8Encoding($false)))
+  & $py -B $receiptProbe $PKG $SB *> (Join-Path $SB "t24_receipt.log")
+  if ($LASTEXITCODE -eq 0) { ok "T24 真实页面变更、删除均被回执拒绝，还原复绿" }
+  else { no "T24 回执真实页验证失败 rc=$LASTEXITCODE"; Get-Content -Encoding UTF8 (Join-Path $SB "t24_receipt.log") | Select-Object -Last 12 }
+}
+
+# T25/T26 静态双闸 + 真机严格 LF 写盘回归（v2.2.42·反馈#4/#1/#6 + 独立观察）
+# 观察窗覆盖代码生成面与装后写盘行为面（⛔不停在文档面）。
+$gateUndef = Join-Path $SB "undef_gate.log"
+& $py -B (Join-Path $PKG "check_undefined_names.py") (Join-Path $PKG "references") *> $gateUndef
+if ($LASTEXITCODE -eq 0) { ok "T25 静态未定义变量闸: 全包零先读后写（entry_ts 类负例已验牙）" }
+else { no "T25 静态未定义变量闸: 检出先读后写（见 $gateUndef）"; Get-Content -Encoding UTF8 $gateUndef | Select-Object -Last 8 }
+
+$gateLf = Join-Path $SB "lf_gate.log"
+& $py -B (Join-Path $PKG "check_lf_writes.py") (Join-Path $PKG "references\skills\awaken-memory-system") *> $gateLf
+if ($LASTEXITCODE -eq 0) { ok "T26a LF 写盘静态闸: 生产 write_text 全锁 newline" }
+else { no "T26a LF 写盘静态闸: 检出裸 write_text（见 $gateLf）"; Get-Content -Encoding UTF8 $gateLf | Select-Object -Last 8 }
+
+# T26b 真机行为腿：newline="\n" 在 Windows 上必须产出零 CR 字节（同一个包两套读数的根治判据）
+$lfProbe = Join-Path $SB "lf_probe.md"
+& $py -B -c "from pathlib import Path; Path(r'$lfProbe').write_text('a'+chr(10)+'b'+chr(10), encoding='utf-8', newline=chr(10))" *> (Join-Path $SB "t26b.log")
+if ($LASTEXITCODE -eq 0 -and (Test-Path $lfProbe)) {
+  $lfBytes = [System.IO.File]::ReadAllBytes($lfProbe)
+  if ($lfBytes -contains 13) { no "T26b Windows 真机 LF 写盘: 检出 CR 字节（newline 未生效）" }
+  else { ok "T26b Windows 真机 LF 写盘: 纯 LF 零 CR 字节" }
+} else { no "T26b Windows 真机 LF 写盘: 探针未产出文件 rc=$LASTEXITCODE" }
+
 Write-Host "=== Windows 真机结果: PASS=$PASS FAIL=$FAIL ===" -ForegroundColor Cyan
 if ($FAIL -eq 0) { Write-Host "OK 全部通过" -ForegroundColor Green } else { Write-Host "NG $FAIL 项失败" -ForegroundColor Red }
 exit $(if ($FAIL -eq 0) { 0 } else { 1 })

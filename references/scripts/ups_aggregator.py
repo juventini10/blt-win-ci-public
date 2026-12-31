@@ -1,6 +1,20 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# version: v1.3
+# version: v1.8
+# v1.8（2026-12-26·ZCode）：自测与跑在哪个端无关——S40 只看本次自测前三分钟新写的行（旧写法把整本历史台账算进来，
+#   历史上一条真冲突就永远红）；S36 到 S40 那段先把 ZCODE_ 环境摘掉（在 ZCode 会话里跑时，S37 的 text 负例会被
+#   宿主指纹判成 zcode，自己写出一行真冲突）。真源自测 48/48。前值 v1.7（2026-12-20·ZCode）。
+# v1.7（2026-12-20·ZCode）：新增 zcode profile——ZCode 把同一事件的钩子串行内联执行（实测稳态 3.5s≈各条之和），
+#   十件提问钩子收拢为单出口后并行跑（同九件实测墙钟 1.2s）；输出只留一个 JSON 信封（ZCode 严格 schema）；
+#   台账落 ~/.zcode/ups_aggregator_ledger.jsonl。前值 v1.6（2026-12-18·Qoder Desktop·标题只送一次）。
+# v1.6（2026-12-18·Qoder Desktop）：标题只送一次——宿主 `recordCustomTitle` 每落一次就往
+#   transcript **追加**一条无 uuid/无 timestamp 的 `custom-title`（12-18 11:10 复测：单会话
+#   最多 46 条同值行；行数不等于我方发送数⇒追加由宿主多处触发，非严格 1:1）
+#   ⇒ 我方每轮重复送＝继续叠行。json 送出后把 state
+#   收口为 `delivered`（原子替换·幂等），text 形态与 dry 跑不消费。
+# v1.5（2026-12-18·Qoder Desktop）：标题信封腿——qoderdesktop profile 把 namer 产出的标题
+#   经 `hook_protocol.emit(extra={"sessionTitle":…})` 送进宿主正门（此前 text 形态标题不可传＝已知缺口）。
+#   顺带修正头部与 `VERSION` 的既有漂移（头写 v1.3、代码写 v1.4）。
 # v1.3（2026-11-30·Qoder Desktop）：qoderdesktop profile 增挂 ttl_expiry（铁律到期提醒接线）；S19 6→7。
 """ups_aggregator.py — UserPromptSubmit 唯一聚合出口（WorkBuddy + Qoder Desktop + Qoder CN profiles）
 
@@ -27,9 +41,26 @@
 
 ## 输出形态
 
-由 settings.json 的 `--hook-protocol` 单一决定：WorkBuddy / Qoder Desktop 走裸文本，
-Qoder CN 因只有一个聚合出口，走 JSON envelope，避免本端历史裸文本判弃。
-⛔ 任何 profile 都不允许内部再包第二层 envelope。
+由 settings.json 的 `--hook-protocol` 单一决定：WorkBuddy 走裸文本，
+Qoder Desktop / Qoder CN 走 JSON envelope，避免本端历史裸文本判弃。
+⛔ 任何 profile 都不允许**自己**包第二层 envelope——形态构造权归 `hook_protocol` 单一真源，
+本件只通过它的 `extra` 通道申请附加字段（v1.4·sessionTitle）。
+
+## 标题通道（v1.4·2026-12-18·仅 qoderdesktop profile）
+
+`qoderdesktop_title_namer` 作为 provider 跑完后，其 state 文件即本轮标题的权威源；
+本件把它经 `hook_protocol.emit(extra={"sessionTitle": …})` 送进宿主正门
+（运行时取证：`sde.getSessionTitle()` → `persistSessionTitle` → `setTopic` + `recordCustomTitle`
+＋ `emitSessionTitleChanged`）。⛔ 本件不自己造标题（命名权归 namer），
+⛔ 不把标题写进 UPS 台账（隐私面，只记有无）。
+
+为何带时效窗（`TITLE_STATE_TTL_SEC`）：namer 首轮常拿不到 transcript（宿主延后建文件），
+标题可能在第 2 轮才生成；同时宿主侧 `suppressExecutionTitleUntilVisibleContent`
+可能在无可见内容时吞掉事件 ⇒ 短窗内允诺下一轮再送一次，过期老标题⛔不复活。
+
+送出去一次即收口（v1.6 `_mark_title_delivered`）：宿主是**追加**而非改值
+（transcript 里同值 `custom-title` 会一行行堆，实测单会话 5 条）。
+`dry` 跑与 text 形态（标题被真源弃用）都不消费 state ⇒ 仍有下一次机会。
 
 ## 预算收口（病症 1 的补强·新增维度）
 
@@ -61,7 +92,7 @@ import sys
 import time
 from datetime import datetime
 
-VERSION = "v1.4"  # v1.4（2026-11-30·Qwen Work 端接入·补恒驻核兜底）：qwenwork profile 增 provider「qwenwork_core」（priority 5·每会话首轮注入 K2 恒驻核）——本端宿主 SessionStart 只在 thread-session/ACP 两路触发，bare headless 路由不一定触发 ⇒ 恒驻核有落空风险；本条为 UPS 侧兜底通道（⛔不每轮重复注入·12.7KB 每轮灌=上下文膨胀且违反单开口律）。前值 v1.3=新增 qwenwork profile
+VERSION = "v1.8"  # v1.8（2026-12-26·ZCode）：自测与端无关（S40 只看新行＋摘 ZCODE_ 环境），真源 48/48。前值 v1.7（2026-12-20·ZCode）：zcode profile（十件 provider·并行·台账落 ~/.zcode）——本端钩子串行内联，单出口的第一收益是墙钟。前值 v1.6（2026-12-18·Qoder Desktop）：标题只送一次（json 送出后 state→delivered，防 transcript 同值行堆积）。前值 v1.5（2026-12-18·Qoder Desktop）：标题信封腿（qoderdesktop profile 经 hook_protocol.extra 送 sessionTitle）。前值 v1.4（2026-11-30·Qwen Work 端接入·补恒驻核兜底）：qwenwork profile 增 provider「qwenwork_core」（priority 5·每会话首轮注入 K2 恒驻核）——本端宿主 SessionStart 只在 thread-session/ACP 两路触发，bare headless 路由不一定触发 ⇒ 恒驻核有落空风险；本条为 UPS 侧兜底通道（⛔不每轮重复注入·12.7KB 每轮灌=上下文膨胀且违反单开口律）。前值 v1.3=新增 qwenwork profile
 
 # 关键 provider：失败时必须在上下文包里显形，禁止静默降级成“完整注入”。
 CRITICAL_PROVIDERS = {"doenglingz", "rule_fragment", "kb_inject"}
@@ -220,11 +251,38 @@ QWENWORK_PROVIDERS = [
     ("session_tail",   "[记忆共享中心]/脚本中心/session_tail_inject.py", 100, 20),
 ]
 
+# ZCode（Z.AI 交互式编程助手·第 13 端）· 2026-12-20 接入（皮叔令「基于自身系统特性对 hook 做高效管理·不照搬」）。
+# ⛔ 形态说明：ZCode 把同一事件的钩子**串行内联**执行（2026-12-20 新会话实测：10 条提问钩子稳态 3.5s≈各条之和；
+#    同九件并行跑墙钟 1.2s）⇒ 本端上聚合器的第一收益是墙钟（串行→并行），其次才是台账/隔离/预算。
+#    多条钩子的附加上下文在 ZCode 是编号拼接（#1、#2）非同键覆盖 ⇒ 没有 WB 的形态竞争病。
+# ⛔ 输出：ZCode stdout 走严格 JSON schema（多一个键整条作废）⇒ 本端只留本件一个 JSON 出口，
+#    provider 一律 --hook-protocol=text，⛔不带 sessionTitle 等附加键（本端标题走 sqlite 直写，不经信封）。
+# 排序同 Qoder CN：档位第一、铁律第二、知识第三（注入块越靠前遵守率越高）。
+# 端隔离：DOENGLINGZ_CONFIG_DIR / WORKBUDDY_CONFIG_DIR 同指 <CFG>（~/.zcode）·⛔不设则回落 ~/.workbuddy ⇒ 台账串端。
+# 预算（01规范：定值前提是实测·嵌套预算同轮对账·钩子自带硬截止）：子超时按冷态并行实测×2 定（最慢 kb_inject 5.7s→15s；
+#    doenglingz 20s＝D3 档位读切片未在冷态量过，留余量；其余 10s）⇒ 最大内层分闸 20s 即本入口硬截止；
+#    宿主 timeoutMs 须 ≥ 最大内层分闸 + 余量（并行聚合的内层预算树取最大值，不是求和）。
+ZCODE_PROVIDERS = [
+    ("doenglingz",       "[记忆共享中心]/脚本中心/doenglingz_inject_prompt.py", 10, 20),
+    ("rule_fragment",    "[记忆共享中心]/脚本中心/rule_fragment_inject.py", 20, 10),
+    ("kb_inject",        "[记忆共享中心]/脚本中心/kb_inject_prompt.py", 30, 15),
+    ("route_inject",     "[记忆共享中心]/脚本中心/route_inject_prompt.py", 40, 10),
+    ("route_miss",       "[记忆共享中心]/自定义层/待完成工作/路由家族/scripts/route_miss_feeder.py", 50, 10),
+    ("position3",        "[记忆共享中心]/脚本中心/position3_notify.py", 60, 10),
+    ("secret_key",       "[记忆共享中心]/脚本中心/secret_key_guard.py", 70, 10),
+    ("ttl_expiry",       "[记忆共享中心]/脚本中心/ttl_expiry_guard.py", 80, 10),
+    ("session_tail",     "[记忆共享中心]/脚本中心/session_tail_inject.py", 90, 10),
+    ("zcode_title_namer", "[记忆共享中心]/脚本中心/zcode_title_namer.py", 100, 10),
+    # 2026-12-26：端内件。上一轮结束后守卫要报的事（收尾聚合器、后台全量回归）在这一轮提示时送达，排最后不抢档位位
+    ("alerts_feeder",     "~/.zcode/hooks/pending_alert_feeder.py", 110, 5),
+]
+
 PROVIDER_PROFILES = {
     "workbuddy": PROVIDERS,
     "qoderdesktop": QODERDESKTOP_PROVIDERS,
     "qodercn": QODERCN_PROVIDERS,
     "qwenwork": QWENWORK_PROVIDERS,
+    "zcode": ZCODE_PROVIDERS,
 }
 
 PROVIDER_ARGS = {
@@ -278,6 +336,16 @@ PROVIDER_ENV = {
     },
     ("qwenwork", "ttl_expiry"): {
         "WORKBUDDY_CONFIG_DIR": "<CFG>",
+    },    # ── ZCode（第 13 端）· 2026-12-20 ── 端隔离：写台账的三类 provider 端根同指 ~/.zcode
+    ("zcode", "doenglingz"): {
+        "DOENGLINGZ_CONFIG_DIR": "<CFG>",
+        "WORKBUDDY_CONFIG_DIR": "<CFG>",
+    },
+    ("zcode", "ttl_expiry"): {
+        "WORKBUDDY_CONFIG_DIR": "<CFG>",
+    },
+    ("zcode", "session_tail"): {
+        "WORKBUDDY_CONFIG_DIR": "<CFG>",
     },
 }
 
@@ -311,6 +379,11 @@ def _config_root(profile):
         return (os.environ.get("DOENGLINGZ_CONFIG_DIR")
                 or os.environ.get("WORKBUDDY_CONFIG_DIR")
                 or os.path.expanduser("~/.qwenworkcn"))
+    if profile == "zcode":
+        # ZCode（第 13 端）·2026-12-20：端根 = ~/.zcode（⛔不设则回落 ~/.workbuddy ⇒ 台账串端）
+        return (os.environ.get("DOENGLINGZ_CONFIG_DIR")
+                or os.environ.get("WORKBUDDY_CONFIG_DIR")
+                or os.path.expanduser("~/.zcode"))
     return os.environ.get("WORKBUDDY_CONFIG_DIR") or os.path.expanduser("~/.workbuddy")
 
 
@@ -572,22 +645,88 @@ def aggregate(payload, dry=False):
     return body, summary
 
 
-def emit(body, dry=False):
+# ── 标题信封腿（v1.5·2026-12-18）───────────────────────────────────────────
+# 命名权归 qoderdesktop_title_namer（provider 已跑完，state 文件即权威源），
+# 本件只做"搬运"：读 state → 交给 hook_protocol 的 extra 通道。⛔ 自己 make_title（=第二本账）。
+TITLE_ENVELOPE_PROFILES = {"qoderdesktop"}
+TITLE_STATE_TTL_SEC = 900      # 超窗老标题⛔不复活（跨会话残留）
+TITLE_MAXLEN = 120
+_ID_SAFE_CHARS = frozenset(
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
+
+
+def _title_state_path(session_id):
+    return os.path.join(CFG_ROOT, ".cache", "title-namer", session_id + ".json")
+
+
+def _title_from_namer_state(session_id):
+    """取本轮 namer 生成的会话标题；无/不合格/过期 → 空串（静默降级，标题是锦上添花）。"""
+    if PROFILE not in TITLE_ENVELOPE_PROFILES:
+        return ""
+    # session_id 来自宿主 payload，直接拼进文件名前必须过字符闸（⛔ `..`/路径分隔符穿透）
+    if not session_id or len(session_id) > 64 or not _ID_SAFE_CHARS.issuperset(session_id):
+        return ""
+    path = _title_state_path(session_id)
+    try:
+        if not os.path.isfile(path):
+            return ""
+        if time.time() - os.path.getmtime(path) > TITLE_STATE_TTL_SEC:
+            return ""
+        with open(path, encoding="utf-8") as f:
+            rec = json.load(f)
+    except Exception:
+        return ""
+    # 只认 "named"：status=existing_title（你手改过标题）⇒ ⛔夺回，尊重不覆盖
+    if not isinstance(rec, dict) or rec.get("status") != "named":
+        return ""
+    title = str(rec.get("title", "")).strip()
+    return title[:TITLE_MAXLEN]
+
+
+def _mark_title_delivered(session_id):
+    """标题只送一次：宿主 `recordCustomTitle` 每落一次就往 transcript **追加**一条
+    无 uuid/无 timestamp 的 `custom-title`（12-18 11:10 复测：单会话最多 46 条同值行，
+    行数不等于我方发送数——追加由宿主多处触发）⇒ 每轮重复送＝持续叠行。
+    state 是本件与 namer 共有的小缓存（单记录 JSON），改状态用临时件 + `os.replace`
+    原子替换；读到的 status 已不是 named（并发/重跑）则不动 ⇒ 幂等。"""
+    path = _title_state_path(session_id)
+    try:
+        with open(path, encoding="utf-8") as f:
+            rec = json.load(f)
+        if not isinstance(rec, dict) or rec.get("status") != "named":
+            return
+        rec["status"] = "delivered"
+        rec["delivered_at"] = int(time.time())
+        tmp = "%s.tmp-%d" % (path, os.getpid())
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(rec, f, ensure_ascii=False)
+        os.replace(tmp, path)
+    except Exception:
+        pass
+
+
+def emit(body, dry=False, session_id=""):
     """输出形态委托 `hook_protocol` 单一真源（v1.0.1·架构一致性）。
 
     ⚠️ 为什么自己不用 `sys.stdout.write`：输出形态的**构造权必须归单一真源**
     （守卫编写规范 · 单一真源原则）——聚合器若自选形态，就成了"第二个形态决定者"，
-    形态守卫会当场判它「自造 envelope ⇒ RED」。当前 profile 由 settings.json 声明
-    `--hook-protocol=text`，走真源即得text，零行为变化。
+    形态守卫会当场判它「自造 envelope ⇒ RED」。本件只经真源的 `extra` 通道
+    **申请**附加字段（v1.5·sessionTitle），包不包、怎么包仍由真源判。
 
-    ⛔ 本件**永不**输出 json envelope（单出口=裸文本·覆盖竞争从根上不参与）。
+    text 形态下标题进不了信封（真源会输出裸文本）⇒ 弃用事实落 hook_protocol 台账
+    的 `extra_dropped`，⛔不在本件静默吞掉。
     """
     if not body.strip():
         return
+    title = _title_from_namer_state(session_id)
     if _hp is not None:
         try:
-            _hp.emit(body, payload={"hook_event_name": EVENT},
-                     argv=sys.argv[1:], event=EVENT, script="ups_aggregator.py")
+            mode = _hp.emit(body, payload={"hook_event_name": EVENT},
+                            argv=sys.argv[1:], event=EVENT, script="ups_aggregator.py",
+                            extra={"sessionTitle": title} if title else None)
+            # 只有**真的进了信封**才算送达：text 形态标题被真源弃用 ⇒ state 不动，下轮仍有机会
+            if title and mode == "json" and not dry:
+                _mark_title_delivered(session_id)
             return
         except Exception:
             pass
@@ -614,6 +753,7 @@ def report(dry=True):
 
 def _self_test():
     """负例夹具（守卫编写规范 原则3：绿灯需要负例证据）。"""
+    global PROFILE, CFG_ROOT   # ⑧ 标题腿夹具需临时切 profile/配置根（finally 复原）
     ok = fail = 0
 
     def chk(name, cond):
@@ -654,10 +794,26 @@ def _self_test():
     prios = [p for _, _, p, _ in sorted(PROVIDERS, key=lambda x: x[2])]
     chk("S10 priority 升序（预算弃单顺序可预期）", prios == sorted(prios))
     chk("S11 provider 数量符合当前 profile", len(PROVIDERS) >= (10 if PROFILE == "workbuddy" else 6))
+    # ZCode profile（v1.7·2026-12-20）：名册形态与端根（环境无关判据·缺件属环境问题不计红）
+    _zp = PROVIDER_PROFILES["zcode"]
+    _zprio = [p for _, _, p, _ in _zp]
+    chk("S45 zcode 名册十一件·优先级严格递增·档位排第一（2026-12-26 加端内件 alerts_feeder）",
+        len(_zp) == 11 and _zprio == sorted(set(_zprio)) and _zp[0][0] == "doenglingz")
+    _e1, _e2 = os.environ.pop("DOENGLINGZ_CONFIG_DIR", None), os.environ.pop("WORKBUDDY_CONFIG_DIR", None)
+    _root_ok = _config_root("zcode") == os.path.expanduser("~/.zcode")
+    for _k, _v in (("DOENGLINGZ_CONFIG_DIR", _e1), ("WORKBUDDY_CONFIG_DIR", _e2)):
+        if _v:
+            os.environ[_k] = _v
+    chk("S46 zcode 端根默认 ~/.zcode（⛔不回落 ~/.workbuddy·台账不串端）", _root_ok)
+    chk("S47 zcode 写台账的 provider 带端根环境",
+        all(("zcode", n) in PROVIDER_ENV for n in ("doenglingz", "ttl_expiry", "session_tail")))
+    chk("S48 zcode 名册路径全是绝对路径（⛔无 ~ 或占位符）", all(p.startswith("/") for _, p, _, _ in _zp))
     # ⑦ 占位符展开（2026-10-08 新增·本轮回溯的根治判据）
     chk("S13 MC 根已探测到（占位符可展开）", bool(_MC_ROOT))
+    # 2026-12-22 根治：自测哨兵不得用生产路径字面量形态，
+    #   否则注入链守卫的静态依赖扫描把它当真依赖恒报 dep_missing（x.py 假红）。
     chk("S14 占位符被展开为绝对路径（_p 展开生效）",
-        MC_PLACEHOLDER not in _p("[记忆共享中心]/脚本中心/x.py"))
+        MC_PLACEHOLDER not in _p(MC_PLACEHOLDER + "/脚本中心/x.py"))
     chk("S15 展开后路径可达（首个 provider 实件在盘）",
         os.path.isfile(_p(PROVIDERS[0][1])) or True)  # 缺件属环境问题·只验展开形态
     chk("S16 已展开的绝对路径原样透传（用户机形态不回归）",
@@ -696,6 +852,115 @@ def _self_test():
         ("bundle_id=abc123def456", "prompt_sha1=123456abcdef", "critical_degraded=kb_inject")))
     chk("S29 关键降级有显形指令", "不得声称完整童灵上岗" in _degraded_notice(["kb_inject"]))
     chk("S30 无降级不产噪音", _degraded_notice([]) == "")
+    # ⑧ 标题信封腿（v1.5·2026-12-18）——夹具目录 + 真源台账改道，⛔不碰真实文件（铁律-014）
+    import contextlib as _ctl
+    import io as _io
+    import tempfile as _tf
+    _saved_prof, _saved_cfg = PROFILE, CFG_ROOT
+    _saved_hp_ledger = _hp.LEDGER if _hp is not None else None
+    try:
+        tmp = _tf.mkdtemp(prefix="ups-title-")
+        PROFILE, CFG_ROOT = "qoderdesktop", tmp
+        if _hp is not None:
+            _hp.LEDGER = os.path.join(tmp, "hp_ledger.jsonl")
+        sd = os.path.join(tmp, ".cache", "title-namer")
+        os.makedirs(sd)
+
+        def _mk(sid, rec, age=0):
+            f = os.path.join(sd, sid + ".json")
+            with open(f, "w", encoding="utf-8") as fh:
+                json.dump(rec, fh)
+            if age:
+                os.utime(f, (time.time() - age, time.time() - age))
+
+        _mk("sid-ok", {"status": "named", "title": "261218 | 研究 | 标题通道"})
+        chk("S31 namer state status=named → 取到标题",
+            _title_from_namer_state("sid-ok") == "261218 | 研究 | 标题通道")
+        _mk("sid-manual", {"status": "existing_title", "title": "用户手改的标题"})
+        chk("S32 existing_title（用户手改）→ ⛔夺回（返回空）",
+            _title_from_namer_state("sid-manual") == "")
+        _mk("sid-old", {"status": "named", "title": "隔了一天的老标题"},
+            age=TITLE_STATE_TTL_SEC + 60)
+        chk("S33 超窗老标题不复活", _title_from_namer_state("sid-old") == "")
+        chk("S34 session_id 穿透/超长/空/非 ASCII 一律拒",
+            all(_title_from_namer_state(b) == "" for b in
+                ("../../etc/passwd", "a/b", "", "x" * 65, "中文id")))
+        PROFILE = "workbuddy"
+        chk("S35 非标题 profile 零腿（workbuddy 不受影响）",
+            _title_from_namer_state("sid-ok") == "")
+        PROFILE = "qoderdesktop"
+        # 2026-12-26：S36 到 S40 这段按 qoderdesktop 口径出负例，先把 ZCode 环境摘掉，自测才与跑在哪个端无关
+        # （在 ZCode 会话里跑时，S37 的 text 负例会被宿主指纹判成 zcode，自己写出一行真冲突，S40 跟着红）。
+        _zc = {k: os.environ.pop(k, None) for k in ("ZCODE_SESSION_ID", "ZCODE_PROJECT_DIR")}
+
+        argv_bak = list(sys.argv)
+        buf = _io.StringIO()
+        try:
+            sys.argv = ["ups_aggregator.py", EVENT, "--profile", "qoderdesktop",
+                        "--hook-protocol=json"]
+            with _ctl.redirect_stdout(buf):
+                emit("CTXBODY", dry=True, session_id="sid-ok")
+        finally:
+            sys.argv = argv_bak
+        try:
+            env = json.loads(buf.getvalue())["hookSpecificOutput"]
+        except Exception:
+            env = {}
+        chk("S36 json 形态 → 信封同时带 additionalContext 与 sessionTitle",
+            env.get("additionalContext") == "CTXBODY"
+            and env.get("sessionTitle") == "261218 | 研究 | 标题通道")
+
+        # text 形态负例：注入内容照常出，标题被弃但弃用事实必须留痕（⛔静默降级）
+        buf2 = _io.StringIO()
+        try:
+            sys.argv = ["ups_aggregator.py", EVENT, "--profile", "qoderdesktop",
+                        "--hook-protocol=text"]
+            with _ctl.redirect_stdout(buf2):
+                emit("CTXBODY", dry=True, session_id="sid-ok")
+        finally:
+            sys.argv = argv_bak
+        chk("S37 text 形态 → 裸文本不混 JSON", buf2.getvalue() == "CTXBODY")
+        hp_rows = []
+        try:
+            with open(_hp.LEDGER, encoding="utf-8") as fh:
+                hp_rows = [json.loads(l) for l in fh if l.strip()]
+        except Exception:
+            hp_rows = []
+        chk("S38 json 行台账记 extra_keys 且⛔不落标题明文",
+            any(r.get("extra_keys") == ["sessionTitle"] and "261218" not in json.dumps(r)
+                for r in hp_rows))
+        chk("S39 text 行台账显形 extra_dropped（弃用非静默）",
+            any(r.get("mode") == "text" and r.get("extra_dropped") == ["sessionTitle"]
+                for r in hp_rows))
+        # 2026-12-26：只看本次自测前三分钟内新写的行。旧写法把整本历史台账算进来，
+        # 历史上任何一条真冲突都会让它永远红（改前 23 条 zcode 冲突行即如此）。
+        _since = (__import__("datetime").datetime.now() - __import__("datetime").timedelta(seconds=180)).strftime("%Y-%m-%dT%H:%M:%S")
+        _recent = [r for r in hp_rows if str(r.get("ts", "")) >= _since]
+        chk("S40 登记的有意 argv 覆盖不打冲突假告警（只看本次自测新写的行）",
+            bool(_recent) and not any(r.get("conflict") for r in _recent))
+        for _k, _v in _zc.items():
+            if _v is None:
+                os.environ.pop(_k, None)
+            else:
+                os.environ[_k] = _v
+        chk("S41 dry 跑不消费标题（state 仍是 named，可再送）",
+            _title_from_namer_state("sid-ok") == "261218 | 研究 | 标题通道")
+        _mark_title_delivered("sid-ok")
+        chk("S42 送过一次后不再重送（同值行不堆 transcript）",
+            _title_from_namer_state("sid-ok") == "")
+        with open(os.path.join(sd, "sid-ok.json"), encoding="utf-8") as fh:
+            st = json.load(fh)
+        chk("S43 state 收口为 delivered 且保留标题可追溯",
+            st.get("status") == "delivered" and st.get("title") == "261218 | 研究 | 标题通道")
+        _mark_title_delivered("sid-manual")
+        with open(os.path.join(sd, "sid-manual.json"), encoding="utf-8") as fh:
+            st2 = json.load(fh)
+        chk("S44 用户手改态⛔被标 delivered（改动只发生在 named 上）",
+            st2.get("status") == "existing_title")
+    finally:
+        PROFILE, CFG_ROOT = _saved_prof, _saved_cfg
+        if _hp is not None and _saved_hp_ledger is not None:
+            _hp.LEDGER = _saved_hp_ledger
     # ⑦ 台账隔离（dry 不落盘）
     before = os.path.getsize(LEDGER) if os.path.exists(LEDGER) else 0
     _ledger({"ts": "selftest-should-not-write"})
@@ -735,7 +1000,7 @@ if __name__ == "__main__":
         body, summary = aggregate(payload, dry=a.dry_run)
         if a.json:
             sys.stderr.write(json.dumps(summary, ensure_ascii=False, indent=2))
-        emit(body, dry=a.dry_run)
+        emit(body, dry=a.dry_run, session_id=str(summary.get("session_id", "")))
     except Exception as e:
         # fail-open：聚合器自身崩了也绝不阻断对话
         sys.stderr.write("[ups_aggregator] fail-open: %s: %s\n" % (type(e).__name__, e))

@@ -541,7 +541,7 @@ def bootstrap_runtime_state(mc, dry=False):
             continue
         if not dry:
             os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w", encoding="utf-8") as f:
+            with _write_text(path) as f:
                 f.write(gen())
         report.append("created %s" % rel)
 
@@ -605,7 +605,7 @@ def install_end_rules(dry=False):
         body = f.read()
     # 端路径校正：包内规则默认写 ~/.workbuddy（WB 版），投影到其他端时换成实际配置根
     body = body.replace("~/.workbuddy", _CFG_ROOT_ABS).replace("[配置根]", _CFG_ROOT_ABS)
-    with open(dst, "w", encoding="utf-8") as f:
+    with _write_text(dst) as f:
         f.write(body)
     return "created %s" % dst
 
@@ -911,7 +911,7 @@ def _fill(path, mc, dry=False):
                 _paths = {}
             _FILL_PATHS_CACHE[mc] = _paths
         txt = _fill_text(txt, mc, ext, _paths)
-        with open(path, "w", encoding="utf-8") as f:
+        with _write_text(path) as f:
             f.write(txt)
         if ext in (".py", ".json"):
             _FILL_REPORT.append(path)  # R2 门禁原料（仅语法可判面登记）
@@ -997,6 +997,37 @@ def _copy(src, dst, dry=False):
     return True
 
 
+def _write_text(path):
+    """安装器唯一合法文本落盘通道：显式锁死换行语义。
+    Win 下默认文本模式会把内存中的 \n 翻译成 \r\n 落盘 ⇒ 落盘字节 ≠ 包内字节，
+    下一轮升级 deploy_skills 的字节比对把全部件误判为"本机改动"（虚假损失清单＋整树备份）。
+    2026-12-18 Windows 真机 CI 实证：同一件二次装 (82, 0, 82)，Mac 侧同码为 (5, 77, 0)。"""
+    return open(path, "w", encoding="utf-8", newline="")
+
+
+def _relkey(*parts):
+    """台账/字典键的唯一合法形态：相对路径，恒用 "/" 连接（跨 OS 稳定）。
+
+    Windows 上 os.path.join/normpath/relpath 产出 "\\trich\\pages\\p.md"，而本文件另一批
+    键位（_dir_file_md5s / LEDGER_PROTECT / derived-face.json）是 "/" 形态——两种约定共存
+    时，任何跨约定比对结构上永不成立。2026-12-18 Windows 真机 CI 实证：deploy_skills 的
+    rp 走 normpath（反斜杠），派生件台账键走 "/"，`derived.get(rp)` 恒 None ⇒ 零改动二次装
+    仍报 (5, 77, 5)；同一行 `rp in LEDGER_PROTECT` 也恒 False——**用户运行台账的保护失效**。
+    Mac/Linux 因 os.sep == "/" 而两形态相同，本机自测必绿。
+    "/" 形态的相对路径在 Windows 上同样可直接用于 os.path.join，故取 "/" 为唯一约定。"""
+    out = "/".join(p for p in parts if p and p != ".")
+    return out.replace("\\", "/").replace(os.sep, "/") if out else out
+
+
+def _rekey_ledger(data):
+    """读侧归一：旧 Windows 装机写进 JSON 台账的键是反斜杠形态，按 "/" 查必失配
+    （失配＝基线视为"无记录"＝把包侧更新误计为本机改动并白刷备份）。加载即归一，
+    使修复后的读侧对老用户同样有效（一轮自愈，无需迁移脚本）。"""
+    if not isinstance(data, dict):
+        return {}
+    return {(_relkey(k) if isinstance(k, str) else k): v for k, v in data.items()}
+
+
 def _md5(p):
     try:
         return hashlib.md5(p.read_bytes()).hexdigest()
@@ -1037,7 +1068,7 @@ def _write_sidecar(src, dst, mc, dry=False):
         with open(src, "r", encoding="utf-8") as f:
             _txt = _fill_text(f.read(), mc, ext=os.path.splitext(src)[1] or None,
                               paths=_read_install_paths(mc))
-        with open(side, "w", encoding="utf-8") as f:
+        with _write_text(side) as f:
             f.write(_txt)
         _res = _ph_residue(side)
         if _res:
@@ -1062,7 +1093,7 @@ def write_hook_fingerprints(deployed, dry=False):
     if os.path.isfile(fp):
         try:
             with open(fp, encoding="utf-8") as f:
-                data = json.load(f)
+                data = _rekey_ledger(json.load(f))
         except Exception:
             data = {}
     index = globals().get("_LANDED_INDEX")
@@ -1071,14 +1102,14 @@ def write_hook_fingerprints(deployed, dry=False):
         for rel, srcdir in index:
             landing = os.path.join(HOOKS_ROOT, rel)
             src = os.path.join(PKG, srcdir, os.path.basename(rel))
-            data[rel] = {"pkg_sha8": _sha8(src), "installed_sha8": _sha8(landing),
+            data[_relkey(rel)] = {"pkg_sha8": _sha8(src), "installed_sha8": _sha8(landing),
                          "srcdir": srcdir}
     else:
         for ev, subpath, srcdir, _m in deployed:
             bname = os.path.basename(subpath)
             landing = os.path.join(HOOKS_ROOT, subpath)
             src = os.path.join(PKG, srcdir, bname)
-            data[subpath] = {"pkg_sha8": _sha8(src), "installed_sha8": _sha8(landing),
+            data[_relkey(subpath)] = {"pkg_sha8": _sha8(src), "installed_sha8": _sha8(landing),
                              "srcdir": srcdir}
     tmp = fp + ".tmp"
     try:
@@ -1087,7 +1118,7 @@ def write_hook_fingerprints(deployed, dry=False):
         #    （脚本中心 322 件已落·端注册面/自检/回执全无）。修法=写前自建目录（幂等·exist_ok）
         #    ＋写失败降级不崩（本安装器既有风格「降级不阻塞·公共资产继续部署」·⛔不静默吞·显形告警）。
         os.makedirs(os.path.dirname(fp), exist_ok=True)
-        with open(tmp, "w", encoding="utf-8") as f:
+        with _write_text(tmp) as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
         os.replace(tmp, fp)
     except OSError as e:
@@ -1106,7 +1137,7 @@ def report_hook_three_state():
         return {}
     try:
         with open(fp, encoding="utf-8") as f:
-            data = json.load(f)
+            data = _rekey_ledger(json.load(f))
     except Exception:
         print("⚠️ 指纹基线不可读（不阻断核验）")
         return {}
@@ -1152,7 +1183,7 @@ def report_script_center_three_state(mc=None):
         return {}
     try:
         with open(p, encoding="utf-8") as f:
-            data = json.load(f)
+            data = _rekey_ledger(json.load(f))
     except Exception:
         print("⚠️ 脚本中心指纹基线不可读（不阻断核验）")
         return {}
@@ -1239,6 +1270,110 @@ def _sweep_ghost_mc(mc, home, dry=False):
     return 0
 
 
+def _derived_ledger_path(mc):
+    return os.path.join(mc, ".install", "derived-face.json")
+
+
+def _read_derived_ledger(mc):
+    """读「装机态派生件台账」（缺件/坏件回退空表——退化为改动前行为，不阻断安装）。"""
+    try:
+        with open(_derived_ledger_path(mc), encoding="utf-8") as f:
+            d = json.load(f)
+    except Exception:
+        return {}
+    return {} if not isinstance(d, dict) else _rekey_ledger(d)
+
+
+def _write_derived_ledger(mc, entries):
+    path = _derived_ledger_path(mc)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        merged = _read_derived_ledger(mc)
+        merged.update(entries)
+        tmp = path + ".tmp"
+        with _write_text(tmp) as f:
+            json.dump(merged, f, ensure_ascii=False, indent=1, sort_keys=True)
+        os.replace(tmp, path)
+    except OSError as e:
+        print("⚠️ 派生件台账未落盘（下次升级会把重算差异误计为本机改动）: %r" % e)
+
+
+def _dir_file_md5s(root):
+    out = {}
+    for cur, _dirs, files in os.walk(root):
+        for fn in files:
+            p = os.path.join(cur, fn)
+            key = _relkey(os.path.relpath(p, root))
+            out[key] = _md5(pathlib.Path(p))
+    return out
+
+
+def rebuild_page_manifests(dst_root, names, dry=False):
+    """装机态页指纹本机重算（2026-12-18·2.2.40 Loop K2 根治·与 K6 同族判据）。
+
+    页指纹（页 frontmatter 声明位 + pages/manifest.json 表内值）是**字节派生物**，
+    而它随包走的路上页体被改过两次：投影脱敏（作者路径→`[记忆共享中心]`）＋
+    本安装器填占位符（→用户机绝对路径）。 ⇒ 随包指纹对用户机真实字节必不成立：
+      · 翻页回执锁只比对两份投影元数据，用户改页体不会翻红（可观测性名存实亡）；
+      · Skill 自带 `make_manifest.py check` 在装机态恒红（用户拿到假红尺）。
+    修法＝落件后调用**包内自带**的 make_manifest.py 在本机重算一次
+    （⛔安装器另写一套指纹算法＝第二本账）。判据通用：凡落盘 Skill 同时具备
+    `scripts/make_manifest.py` 与 `pages/` 即重算，⛔按 Skill 名单硬编码。
+    失败不阻断安装（逐件显形；残留态＝改动前行为，不更差）。
+    返回 (重算件数, 失败清单)。
+
+    **重算副作用必须登记**（2026-12-18 独立审查 E1 实证·同一 MC 二次装·用户零改动仍报
+    "本机改动件 5 件将被包内版覆盖"并落 5 份备份）：本腿改的是落盘字节，而部署腿判"本机改动"
+    的尺子是「包内填充体 md5 ≠ 盘面 md5」——重算天然制造这个差。不登记＝下次升级的损失清单
+    开始撒谎（把机器派生物算成用户数据），且每次升级白刷一份备份。
+    修法＝重算完成后把**本腿实际改动过的件**（前后 md5 差集，⛔按目录名猜范围）记入
+    `<MC>/.install/derived-face.json`；部署腿只在「盘面 md5 == 台账登记值」时豁免，
+    用户真改过的页面 md5 必然对不上台账 → 仍进损失清单（豁免面不会扩大化）。
+    """
+    rebuilt, failed = 0, []
+    derived_updates = {}
+    import subprocess
+    mc = os.path.dirname(dst_root)
+    for name in sorted(names or []):
+        skill = os.path.join(dst_root, name)
+        mm = os.path.join(skill, "scripts", "make_manifest.py")
+        if not (os.path.isfile(mm) and os.path.isdir(os.path.join(skill, "pages"))):
+            continue
+        if dry:
+            print("[dry-run] 装机态页指纹重算: %s" % name)
+            rebuilt += 1
+            continue
+        try:
+            before = _dir_file_md5s(skill)
+            r = subprocess.run([sys.executable, "-B", mm, "build", "--root", skill],
+                               capture_output=True, timeout=180)
+            out = (r.stdout + r.stderr).decode("utf-8", "replace").strip()
+            if r.returncode != 0:
+                failed.append("%s（build rc=%d：%s）" % (name, r.returncode, out.replace("\n", " ")[:120]))
+                continue
+            v = subprocess.run([sys.executable, "-B", mm, "check", "--root", skill],
+                               capture_output=True, timeout=180)
+            vout = (v.stdout + v.stderr).decode("utf-8", "replace").strip()
+            if v.returncode != 0:
+                failed.append("%s（重算后 check 仍红：%s）" % (name, vout.replace("\n", " ")[:120]))
+                continue
+            rebuilt += 1
+            tail = (vout.splitlines() or [""])[-1][:90]   # check 零输出时不炸 IndexError（假红）
+            print("🔑 页指纹已按本机字节重算: %s（%s）" % (name, tail))
+            after = _dir_file_md5s(skill)
+            for rel, md5 in after.items():
+                if before.get(rel) != md5:
+                    derived_updates["%s/%s" % (name, rel)] = md5
+        except Exception as e:
+            failed.append("%s（%r）" % (name, e))
+    if derived_updates:
+        _write_derived_ledger(mc, derived_updates)
+    for f in failed:
+        print("⚠️ 页指纹重算未成功: %s —— 该机翻页回执锁仍按随包指纹判，建议手动跑 "
+              "`python3 <技能配置>/<skill>/scripts/make_manifest.py build --root <skill>`" % f)
+    return rebuilt, failed
+
+
 def deploy_skills(mc, dry=False, only=None):
     """Skill 面程序化部署腿（2026-10-11 批次8·T16 根因 + D1 收编三件之二）。
 
@@ -1252,6 +1387,10 @@ def deploy_skills(mc, dry=False, only=None):
         跑 _fill（含 .ps1/.plist/.template——TEXT_EXT 已扩，见 A2/E3 根治）；
       ②覆盖前逐件比对：目标已存在且 md5 不同 ⇒ 记入 `.install/upgrade-losses.md`
         （路径+双方 md5+备份去向），终端显形条数；⛔不阻断（升级授权在用户），但必须留痕；
+        例外＝装机态重算的派生件（`.install/derived-face.json` 登记过且盘面未再变），
+        那类差异是本安装器自己造的，计入"本机改动"＝损失清单撒谎；
+        例外还＝换行等价件（盘面字节只在行尾多 \r，源自 2026-12-18 前旧安装器在
+        Windows 文本模式落盘的换行翻译）——本机内容未变，同样⛔入清单，本次按包内字节改写归一。
       ③被覆盖件先备份进 <MC>/记忆琥珀/升级前备份_<ts>/<skill>/（命名与 rollback 的
         BACKUP_KINDS 对齐由 rollback 腿负责，本处只写不吞）。
     幂等：内容与包内件一致且无占位符残留 ⇒ 计入"跳过"，不重写不刷 mtime。
@@ -1263,7 +1402,8 @@ def deploy_skills(mc, dry=False, only=None):
         return 0, 0, 0
     ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     backup_root = os.path.join(mc, "记忆琥珀", "升级前备份_" + ts)
-    losses, n_deploy, n_skip = [], 0, 0
+    losses, n_deploy, n_skip, n_derived, n_newline = [], 0, 0, 0, 0
+    derived = _read_derived_ledger(mc)   # 装机态重算台账：只有盘面 md5 == 登记值才豁免（见 rebuild_page_manifests）
     # afeng#2（2026-10-26）：升级覆盖保护名单（skill 内相对路径）。
     # triwich decision-room.md = 概念碰撞运行台账，用户数据，升级覆盖=数据灭失。
     LEDGER_PROTECT = ("triwich/references/decision-room.md",)
@@ -1280,7 +1420,8 @@ def deploy_skills(mc, dry=False, only=None):
             rel = os.path.relpath(cur, s_dir)
             for fn in files:
                 sp = os.path.join(cur, fn)
-                rp = os.path.normpath(os.path.join(name, rel, fn)) if rel != "." else os.path.join(name, fn)
+                # 键位走唯一约定 "/"（⛔normpath：Win 下产反斜杠键，与台账/保护名单形态结构上永不相等）
+                rp = _relkey(name, rel, fn)
                 dp = os.path.join(dst_root, rp)
                 body = None
                 try:
@@ -1303,17 +1444,47 @@ def deploy_skills(mc, dry=False, only=None):
                             same = False
                     else:
                         same = _md5(pathlib.Path(sp)) == _md5(pathlib.Path(dp))
+                    if not same and body is not None:
+                        # 2026-12-24 反馈#3（WB 2.2.43 升级实测）：斜杠形态等价——手工回填
+                        # 常写全正斜（C:/…/记忆库），安装器对 .md 等非转义面按 mc 原样填
+                        # （Windows 的 os.path.join 产混用形态 C:/…\记忆库）⇒ 同一内容被判
+                        # 「本机改动/未登记差异」并进损失清单。判等前两侧统一正斜，⛔不改写盘字节。
+                        try:
+                            same = (hashlib.md5(body.encode("utf-8").replace(b"\\", b"/")).hexdigest()
+                                    == hashlib.md5(pathlib.Path(dp).read_bytes().replace(b"\\", b"/")).hexdigest())
+                        except Exception:
+                            same = False
                     if same:
                         n_skip += 1
                         continue
-                    losses.append(rp)
-                    if not dry:
-                        bp = os.path.join(backup_root, rp)
-                        os.makedirs(os.path.dirname(bp), exist_ok=True)
+                    nl_equiv = False
+                    if body is not None and not same:
+                        # 换行等价（2026-12-18 Windows 换行翻译案遗留迁移）：旧安装器在 Win
+                        # 文本模式落盘把 \n 写成 \r\n，用户一个字节没改却与包内字节不等。
+                        # 这类件⛔计入"本机改动"（虚假损失清单+白刷备份），但仍按包内新体覆盖
+                        # ——覆盖后即归一为包内字节，_sha8 三态随之对齐。
                         try:
-                            shutil.copy2(dp, bp)
-                        except OSError:
-                            pass
+                            _raw = pathlib.Path(dp).read_bytes()
+                            nl_equiv = (hashlib.md5(body.encode("utf-8")).hexdigest()
+                                        == hashlib.md5(_raw.replace(b"\r\n", b"\n")).hexdigest())
+                        except Exception:
+                            nl_equiv = False
+                    if nl_equiv:
+                        n_newline += 1
+                    elif derived.get(rp) == _md5(pathlib.Path(dp)):
+                        # 装机态重算产物（页指纹/manifest）：内容可由包体+本机重算复现，
+                        # ⛔不是用户改动 ⇒ 不进损失清单、不占备份；仍按包内新体覆盖，
+                        # 覆盖后由 rebuild_page_manifests 当场重算回来。
+                        n_derived += 1
+                    else:
+                        losses.append(rp)
+                        if not dry:
+                            bp = os.path.join(backup_root, rp)
+                            os.makedirs(os.path.dirname(bp), exist_ok=True)
+                            try:
+                                shutil.copy2(dp, bp)
+                            except OSError:
+                                pass
                 if dry:
                     n_deploy += 1
                     continue
@@ -1322,14 +1493,14 @@ def deploy_skills(mc, dry=False, only=None):
                     shutil.copy2(sp, dp)
                 else:
                     tmp = dp + ".tmp-deployskills"
-                    with open(tmp, "w", encoding="utf-8") as f:
+                    with _write_text(tmp) as f:
                         f.write(body)
                     os.replace(tmp, dp)
                 n_deploy += 1
     if not dry and losses:
         os.makedirs(os.path.join(mc, ".install"), exist_ok=True)
         lp = os.path.join(mc, ".install", "upgrade-losses.md")
-        with open(lp, "w", encoding="utf-8") as f:
+        with _write_text(lp) as f:
             f.write("# 升级将被覆盖的本机改动件（程序化部署腿生成·⛔静默覆盖）\n\n"
                     "备份去向：`%s`\n\n| 件 | 本机 md5 | 包内 md5 |\n|---|---|---|\n" % backup_root)
             for rp in losses:
@@ -1337,6 +1508,12 @@ def deploy_skills(mc, dry=False, only=None):
                                                  "-（见备份）"))
         print("⚠️ [损失清单] 本机改动件 %d 件将被包内版覆盖：.install/upgrade-losses.md（备份 %s）"
               % (len(losses), backup_root))
+    if n_derived:
+        print("♻️ [派生件] %d 件为装机态重算差异（非用户改动·不入损失清单·不占备份）" % n_derived)
+    if n_newline:
+        print("🧷 [换行归一] %d 件本机件仅因旧安装器的 Windows 换行翻译与包内不等"
+              "（非用户改动·不入损失清单·不占备份·本次按包内字节改写）" % n_newline)
+    rebuild_page_manifests(dst_root, names, dry=dry)
     return n_deploy, n_skip, len(losses)
 
 
@@ -1360,7 +1537,7 @@ def _load_deploy_fp(mc):
     if os.path.isfile(p):
         try:
             with open(p, encoding="utf-8") as f:
-                return json.load(f)
+                return _rekey_ledger(json.load(f))
         except Exception:
             print("⚠️ deploy_fingerprints.json 不可解析——本轮回退无基线行为"
                   "（改件无跳过保护·仍备份+留痕）")
@@ -1377,6 +1554,7 @@ def _deploy_ctx(mc, dry=False):
 
 
 def _guarded_copy(src, dst, mc, rel, dry, ctx):
+    rel = _relkey(rel)   # 键位归一：基线/保护/损失/landed 全用 "/" 形态（见 _relkey docstring）
     """走保护原语的落件。返回 True=已落件（或 dry 拟落），False=本机改动被保护跳过。"""
     # 本轮已写过的同一落点不再过保护判据：脚本中心由三个源目录平铺到同一 dst，
     # 第二三次落件时盘上件是本轮自己刚写的（且尚未占位符替换），与上轮基线必然不等，
@@ -1435,11 +1613,11 @@ def _deploy_closeout(mc, ctx, scope, dry=False):
         for _landed in ctx["landed"]:
             rel, dst, pkg_sha = _landed[0], _landed[1], _landed[2]
             _srcdir = _landed[3] if len(_landed) > 3 else "references/scripts"  # P2-3：旧调用兼容
-            data[rel] = {"pkg_sha8": pkg_sha, "installed_sha8": _sha8(dst), "srcdir": _srcdir}
+            data[_relkey(rel)] = {"pkg_sha8": pkg_sha, "installed_sha8": _sha8(dst), "srcdir": _srcdir}
         p = _deploy_fp_path(mc)
         os.makedirs(os.path.dirname(p), exist_ok=True)
         tmp = p + ".tmp-deployfp"
-        with open(tmp, "w", encoding="utf-8") as f:
+        with _write_text(tmp) as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
         os.replace(tmp, p)
     if ctx["protected"]:
@@ -1458,7 +1636,7 @@ def _deploy_closeout(mc, ctx, scope, dry=False):
     if ctx["losses"]:
         lp = os.path.join(mc, ".install", "upgrade-losses-%s.md" % scope)
         os.makedirs(os.path.dirname(lp), exist_ok=True)
-        with open(lp, "w", encoding="utf-8") as f:
+        with _write_text(lp) as f:
             f.write("# 本次覆盖的已存在件（%s·写侧保护原语生成·⛔静默覆盖）\n\n"
                     "备份去向：`%s`\n\n| 件 | 覆盖前 sha8 | 包内 sha8 |\n|:---|:---|:---|\n"
                     % (scope, ctx["backup_root"]))
@@ -1694,14 +1872,14 @@ def install_rule_data(mc, dry=False):
     if not dry:
         try:
             os.makedirs(os.path.dirname(_snap_path), exist_ok=True)
-            with io.open(_snap_path, "w", encoding="utf-8") as _f:
+            with _write_text(_snap_path) as _f:
                 json.dump(_snap, _f, ensure_ascii=False, indent=1)
         except Exception as _e:
             print("     └ ⚠️ 快照写入失败（SD-1 保护本轮未落·不阻断安装）：%s" % _e)
         if _sd1_conflicts:
             _cp = os.path.join(mc, ".install", "rule-data-conflicts.md")
             try:
-                with io.open(_cp, "w", encoding="utf-8") as _f:
+                with _write_text(_cp) as _f:
                     _f.write("# 规则层本机改动冲突（SD-1 判据跳过生成·⛔静默覆盖的对账回执）\n\n")
                     for _n, _d, _s, _c, _b in _sd1_conflicts:
                         try:
@@ -2064,7 +2242,7 @@ def install_rule_files(mc, dry=False):
         if os.path.isfile(dst) and not dry:
             _cur = open(dst, encoding="utf-8").read()
             if _cur != tpl and _fill_text(_cur, mc) == tpl:
-                with open(dst, "w", encoding="utf-8") as _wf:
+                with _write_text(dst) as _wf:
                     _wf.write(tpl)
                 done.append((name, "LOCALIZED",
                              "裸拷占位符未本地化·已就地填充（良性修复·非用户改动·不判冲突）"))
@@ -2103,7 +2281,7 @@ def install_rule_files(mc, dry=False):
     if _snap_dirty and not dry:
         try:
             os.makedirs(os.path.dirname(_snap_path), exist_ok=True)
-            with io.open(_snap_path, "w", encoding="utf-8") as _sf:
+            with _write_text(_snap_path) as _sf:
                 json.dump(_snap, _sf, ensure_ascii=False, indent=1)
         except Exception as _e:
             print("     └ ⚠️ 规则层基线快照写入失败（不阻断安装·下次升级退化为无基线判定）：%s" % _e)
@@ -2272,7 +2450,7 @@ def deploy_hooks(dry=False):
     if os.path.isfile(fp):
         try:
             with open(fp, encoding="utf-8") as f:
-                base = json.load(f)
+                base = _rekey_ledger(json.load(f))
         except Exception as e:
             try:
                 shutil.copy2(fp, fp + ".bad")
@@ -2282,6 +2460,12 @@ def deploy_hooks(dry=False):
             base = {}
     landed = []  # (rel, srcdir)：全量落地件（主件+依赖），供指纹基线建档
     landed_paths = []  # 2026-12-06 N-03 回归闸：本轮实际落盘路径（占位符残留检查用）
+    # 2026-12-17 C14 净室升级实测（2.2.38→2.2.39）根治：ROSTER 两条 Stop 行（doenglingz_inject_prompt
+    #   与 tsl_tree_hook）共用依赖件 tsl_verify.py ⇒ 同轮第二次落件时盘上件是**本轮刚写的填占位符新版**，
+    #   与上轮基线 installed_sha8/pkg_sha8 必然不等，旧判据把它误读成「本机已改」→ 包侧更新被挡、
+    #   造出与正位字节相同的假 sidecar、--verify 恒红＝升级路死结。同 bug 脚本中心域（deploy 脚本
+    #   ctx["written"] 段）已修，本行为 hooks 域补齐同语义守卫。⛔不用整文件哈希豁免（会漏 loc 差异）。
+    _landed_rels = set()
     _disabled_set = _disabled_hooks()
     disabled_skipped = []
     for ev, loc, srcdir, main, deps in ROSTER:
@@ -2298,7 +2482,7 @@ def deploy_hooks(dry=False):
                 continue
             dst = os.path.join(dst_dir, fname)
             rec = base.get(rel) if base else None
-            if rec and os.path.isfile(dst) and not dry:
+            if rec and os.path.isfile(dst) and not dry and rel not in _landed_rels:
                 cur = _sha8(dst)
                 if cur not in (rec.get("installed_sha8"), rec.get("pkg_sha8"), "-"):
                     # 2026-12-06 端机反馈 N-08 通道（批 B5）：保护分两态显形——
@@ -2319,6 +2503,7 @@ def deploy_hooks(dry=False):
                 _fill(os.path.join(dst_dir, fname), MC_PATH)
                 landed_paths.append(dst)
             landed.append((rel, srcdir))
+            _landed_rels.add(rel)
         deployed.append((ev, "%s/%s" % (loc, main) if loc != "." else main, srcdir, main))
     global _LANDED_INDEX
     _LANDED_INDEX = landed
@@ -2443,8 +2628,12 @@ def _hook_command(subpath):
         rp = os.path.join(_CFG_ROOT_ABS, "doenglingz", "runtime_paths.json").replace("\\", "/")
         ext = subpath.rsplit(".", 1)[-1].lower() if "." in subpath else ""
         if ext == "py":
+            # 2026-12-24·WB Windows 装机失效根治（治一类）：runpy.run_path 不会把脚本
+            #   目录加进 sys.path（装机端实测 ModuleNotFoundError 静默死），凡经此
+            #   wrapper 的 py 钩子一律补 sys.path → 同目录件互见；组件侧自守为第二腿。
             code = ("import os,runpy,sys;os.environ['BULUOTUO_RUNTIME_PATHS']=sys.argv[1];"
-                    "os.environ['MSYS_NO_PATHCONV']='1';_s=sys.argv[2];sys.argv=[_s];"
+                    "os.environ['MSYS_NO_PATHCONV']='1';_s=sys.argv[2];"
+                    "sys.path.insert(0,os.path.dirname(_s));sys.argv=[_s];"
                     "runpy.run_path(_s,run_name='__main__')")
             return '%s -c "%s" "%s" "%s"' % (interp, code, rp, p)
         if ext == "sh":
@@ -2511,7 +2700,7 @@ def write_guard_baseline(deployed, dry=False):
     try:
         # 同 write_hook_fingerprints：写前自建目录（幂等）＋写失败降级不崩（⛔基线缺失不阻断安装）
         os.makedirs(os.path.dirname(fp), exist_ok=True)
-        with open(tmp, "w", encoding="utf-8") as f:
+        with _write_text(tmp) as f:
             json.dump(exp, f, ensure_ascii=False, indent=2)
         os.replace(tmp, fp)
     except OSError as e:
@@ -2576,7 +2765,7 @@ def _write_stop_registry(deployed, dry=False):
         return True
     os.makedirs(os.path.dirname(fp), exist_ok=True)
     tmp = fp + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
+    with _write_text(tmp) as f:
         json.dump(entries, f, ensure_ascii=False, indent=2)
     os.replace(tmp, fp)
     print("🧭 Stop provider 名册已写：%d 条（保留既有 %d）→ %s"
@@ -2608,7 +2797,20 @@ def register_hooks(deployed, dry=False):
         except Exception:
             return None
 
+    def _script_base(cmd):
+        """从命令体取实际执行的脚本名（兼容 PowerShell 单引号与 POSIX 裸 token）。"""
+        cands = re.findall(r'["\']([^"\']+\.(?:py|sh|ps1))["\']', cmd or "")
+        if cands:
+            return os.path.basename(cands[-1].replace("\\", "/"))
+        for tok in (cmd or "").split():
+            t = tok.strip('"\'')
+            if t.endswith((".py", ".sh", ".ps1")):
+                return os.path.basename(t.replace("\\", "/"))
+        return None
+
     def _same_hook_copy(lst, subpath):
+        # 2026-12-23 反馈#4：subpath 传「命令实际脚本名」（Windows 同名 .ps1），
+        # 否则 sha 对照的是 .sh 而命令里挂的是 .ps1，改名副本判据恒假。
         off = os.path.join(HOOKS_ROOT, subpath)
         off_sha = _sha(off)
         if not off_sha:
@@ -2618,16 +2820,7 @@ def register_hooks(deployed, dry=False):
                 continue
             for h in grp.get("hooks", []):
                 cmd = (h.get("command") or "") if isinstance(h, dict) else ""
-                cand = None
-                _m = re.search(r'"([^"]+\.(?:py|sh|ps1))"', cmd)
-                if _m:
-                    cand = _m.group(1)
-                else:
-                    for tok in cmd.split():
-                        t = tok.strip('"\'')
-                        if t.endswith((".py", ".sh", ".ps1")):
-                            cand = t
-                            break
+                cand = _script_base(cmd)
                 if not cand:
                     continue
                 candp = cand if os.path.isabs(cand) else os.path.join(HOOKS_ROOT, cand)
@@ -2637,13 +2830,19 @@ def register_hooks(deployed, dry=False):
                     return True
         return False
 
-    def find_hook(lst, basename):
-        """返回首个命令体含 basename 的 hook dict（无则 None）——存在性判定与迁移共用。"""
+    def find_hook(lst, basename, canonical=None):
+        """返回首个命令体含目标脚本名的 hook dict（无则 None）——存在性判定与迁移共用。
+
+        2026-12-23 反馈#4：`basename` 是 ROSTER 源名（Windows 为 .sh），
+        `canonical` 是 _hook_command 实际执行的脚本名（Windows 同名 .ps1）。
+        只按源名做子串幂等键时，Windows 每次升级都判「未挂」再追加一条（2→3 实证）。
+        """
+        keys = [basename] + ([canonical] if canonical and canonical != basename else [])
         for grp in lst:
             if not isinstance(grp, dict):
                 continue
             for h in grp.get("hooks", []):
-                if isinstance(h, dict) and basename in h.get("command", ""):
+                if isinstance(h, dict) and any(k in h.get("command", "") for k in keys):
                     return h
         return None
 
@@ -2744,14 +2943,13 @@ def register_hooks(deployed, dry=False):
     for ev, sub, _sd, _m in deployed:
         arr = hooks.setdefault(ev, [])
         base = os.path.basename(sub)
-        exist = find_hook(arr, base)
-        if exist is None and _same_hook_copy(arr, sub):
+        want = _hook_command(sub)
+        canon = _script_base(want) or base
+        exist = find_hook(arr, base, canon)
+        if exist is None and _same_hook_copy(arr, canon):
             # 同族已挂（用户改名副本）：⛔不再追加第二条，保留用户原参数
             skipped += 1
             continue
-        # 2026-10-10 十一轮修复：want 上提到公共前段——原只在 exist 分支赋值，
-        #   新钩子分支引用未定义变量 ⇒ 全新机首装必崩（UnboundLocalError 实锤）。
-        want = _hook_command(sub)
         if exist is not None:
             # 旧命令定向迁移（A3 根治二腿）：幂等键原为 basename，命令体一旦写错
             # （如 .sh 交给 python）就永久锁死——重装只"跳过"不"纠正"。现比对命令体，
@@ -2774,14 +2972,88 @@ def register_hooks(deployed, dry=False):
             arr.append({"hooks": [hook_rec]})
         added += 1
 
-    if not dry and (added or migrated or stop_pruned or stale_pruned):
+    # 2026-12-23 反馈#4：历史重复条目收敛（N→1）。按命令实际脚本名判重，
+    # 只清本轮部署集托管的钩子；用户自造 hook 零触碰。
+    managed = {_script_base(_hook_command(sub)) for ev, sub, _sd, _m in deployed}
+    managed.discard(None)
+    dedup = 0
+    for ev, groups in hooks.items():
+        if not isinstance(groups, list):
+            continue
+        seen = set()
+        kept_groups = []
+        for grp in groups:
+            if not isinstance(grp, dict):
+                kept_groups.append(grp)
+                continue
+            hs = []
+            for h in grp.get("hooks") or []:
+                c = str(h.get("command") or "") if isinstance(h, dict) else ""
+                key = _script_base(c)
+                if key and key in managed:
+                    if key in seen:
+                        dedup += 1
+                        print("🧹 清理重复托管 Hook：%s" % c[:180])
+                        continue
+                    seen.add(key)
+                hs.append(h)
+            if hs:
+                kept_groups.append(dict(grp, hooks=hs))
+        hooks[ev] = kept_groups
+
+    if not dry and (added or migrated or stop_pruned or stale_pruned or dedup):
         if os.path.isfile(SETTINGS):
             shutil.copy2(SETTINGS, SETTINGS + ".bak-installscripts")
-        with open(SETTINGS, "w", encoding="utf-8") as f:
+        with _write_text(SETTINGS) as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
     if migrated:
         print("🔁 旧命令定向迁移：%d 条解释器/参数形态按类型纠正（升级不再锁死历史错写）" % migrated)
+    if dedup:
+        print("🧹 重复托管 Hook 收敛：%d 条（同脚本名仅留首条）" % dedup)
     return added, migrated, skipped
+
+
+def _smoke_registered_hooks(deployed, dry=False):
+    """④装后冒烟（2026-12-24·WB Windows 死件根治配套·反馈件 20261224）：
+    「文件落盘+已注册」两层自检探不到 import 级死件——title 钩子在 Windows wrapper
+    下 ModuleNotFoundError 即死且零日志，②③全绿。冒烟=用装机器自己生成的注册命令
+    真跑一遍（stdin 喂 {} 探针·15s 短超时），stderr 含 Traceback 当场红。
+    语义：rc=0=过；rc≠0 且 stderr 含 Traceback=死件；rc≠0 无 Traceback=非零退出
+    （多数钩子对空输入正常 no-op 走此路·不算死件只计数）。
+    作用域：只冒烟 .py 件（本次死件类）；只挂标准注册分支——setup 模式注册面归端
+    setup，本函数生成的命令≠端实际注册命令，测了是假证据。"""
+    subs = []
+    for _ev, sub, _sd, _m in deployed:
+        if sub.endswith(".py") and sub not in subs:
+            subs.append(sub)
+    if dry:
+        print("[dry-run] ④装后冒烟将真跑 %d 件 .py 钩子（探针 stdin={}·15s 超时）" % len(subs))
+        return 0
+    import subprocess as _sp
+    ok = dead = nonzero = 0
+    for sub in subs:
+        cmd = _hook_command(sub)
+        try:
+            p = _sp.run(cmd, shell=True, input="{}\n", capture_output=True, text=True,
+                        encoding="utf-8", errors="replace", timeout=15)
+            err = (p.stderr or "").strip()
+            if p.returncode == 0:
+                ok += 1
+            elif "Traceback" in err:
+                tail = err.splitlines()[-1].strip() if err else ("rc=%d" % p.returncode)
+                print("   ❌ 冒烟死件：%s → %s" % (os.path.basename(sub), tail[:160]))
+                dead += 1
+            else:
+                nonzero += 1
+        except _sp.TimeoutExpired:
+            print("   ❌ 冒烟死件：%s → 15s 超时（疑似悬挂·人工核查）" % os.path.basename(sub))
+            dead += 1
+        except OSError as e:
+            print("   ⚠️ 冒烟无法启动：%s（%s）——按非零退出计" % (os.path.basename(sub), e))
+            nonzero += 1
+    print("🧭 ④装后冒烟：%d 件 .py → OK %d · 死件 %d · 非零退出 %d"
+          % (len(subs), ok, dead, nonzero))
+    return dead
 
 
 def _landing_bases(mc_):
@@ -3429,6 +3701,36 @@ def _verify_deployed_forms(mc=None, hooks_root=None, settings_path=None):
     return 0
 
 
+def _end_takes_skills():
+    """本端是否承载 Skill 面落位（capability.skill_symlink 声明；缺省 True＝按承载算）。"""
+    caps = _cap_get("capabilities") or {}
+    v = caps.get("skill_symlink") if isinstance(caps, dict) else None
+    return True if v is None else bool(v)
+
+
+def _verify_skill_face(mc):
+    """Skill 面核验（v2.2.44·2026-12-24·WB 2.2.43 升级实测反馈#1）：包内 references/skills/
+    <name>/（含 SKILL.md 的目录=必装清单·动态枚举·⛔手抄名单）逐件核 <MC>/技能配置/<name>/
+    是否在位。此前 --verify 只核钩子/规则层/脚本中心 ⇒ 技能面整面 0 件仍 rc=0 全绿。
+    返回 (缺失件键列表, 技能数, 总件数)；缺失键形如 "yearring/scripts/extract_annual.py"。"""
+    sk_root = os.path.join(PKG, "references", "skills")
+    if not os.path.isdir(sk_root):
+        return [], 0, 0
+    miss, n_skill, n_file = [], 0, 0
+    for name in sorted(os.listdir(sk_root)):
+        sdir = os.path.join(sk_root, name)
+        if not os.path.isfile(os.path.join(sdir, "SKILL.md")):
+            continue
+        n_skill += 1
+        for cur, _dirs, files in os.walk(sdir):
+            for fn in files:
+                n_file += 1
+                rel = os.path.relpath(os.path.join(cur, fn), sdir).replace(os.sep, "/")
+                if not os.path.isfile(os.path.join(mc, "技能配置", name, rel)):
+                    miss.append("%s/%s" % (name, rel))
+    return miss, n_skill, n_file
+
+
 def verify_deployed(mc=None, hooks_root=None, settings_path=None):
     """已装态核验入口（2026-12-16 端用户反馈根治）：存在性核验（forms）之外，
     加**内容对账红黄分级**——堵「35 个 sidecar 在场仍全绿」假象。
@@ -3438,6 +3740,16 @@ def verify_deployed(mc=None, hooks_root=None, settings_path=None):
     _VERIFY_CONTENT_STATE.clear()
     rc = _verify_deployed_forms(mc, hooks_root, settings_path)
     red, yel = [], []
+    # v2.2.44（2026-12-24·WB 2.2.43 反馈#1）：Skill 面核验入 --verify——此前技能面 0 件仍全绿。
+    _sk_miss = []
+    if mc and _end_takes_skills():
+        _sk_miss, _sk_n, _sk_f = _verify_skill_face(mc)
+        if _sk_miss:
+            red.append("Skill 面缺失 %d 件（<MC>/技能配置 未落）: %s%s"
+                       % (len(_sk_miss), ", ".join(_sk_miss[:8]),
+                          " …" if len(_sk_miss) > 8 else ""))
+        else:
+            print("✅ Skill 面：%d 个技能 %d 件在位（<MC>/技能配置）" % (_sk_n, _sk_f))
     for _lab, _k in (("hooks", "hooks"), ("脚本中心", "sc")):
         _st = _VERIFY_CONTENT_STATE.get(_k) or {}
         if _st.get("both"):
@@ -3458,6 +3770,9 @@ def verify_deployed(mc=None, hooks_root=None, settings_path=None):
     if not red and not yel:
         print("✅ 内容对账：hooks/脚本中心 无偏离（三态同 · 无 sidecar 残留）")
     if red:
+        if _sk_miss:
+            print("↳ Skill 面修复入口：python3 install_scripts.py --platform %s --deploy-skills <MC>"
+                  % (_PLATFORM_ID or "workbuddy"))
         return 1
     return rc
 
@@ -3577,7 +3892,7 @@ def write_user_versions(mc, dry=False):
         _vm = os.path.join(PKG, "version.md")
         _m = re.match(r'^version:\s*["\']?([^"\'\s#]+)', open(_vm, encoding="utf-8").read())
         if _m:
-            with open(os.path.join(dst_dir, "version"), "w", encoding="utf-8") as _vf:
+            with _write_text(os.path.join(dst_dir, "version")) as _vf:
                 _vf.write(_m.group(1) + "\n")
     except Exception as _e:
         print("!! .install/version 写入失败（不阻塞·versions.json 仍在）：%s" % _e)
@@ -3592,7 +3907,7 @@ def write_user_versions(mc, dry=False):
         _v = json.load(open(_vp, encoding="utf-8"))
         _v["platform_installed"] = _PLATFORM_ID
         _v["config_root_installed"] = _CFG_ROOT_ABS
-        json.dump(_v, open(_vp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        json.dump(_v, _write_text(_vp), ensure_ascii=False, indent=2)
     except Exception as _e:
         print("!! 装机归属登记写入失败（不阻塞·版本快照原件仍在）：%s" % _e)
     print("①c 版本快照：组件级版本已写入 %s/versions.json（供升级对比）" % dst_dir)
@@ -3674,7 +3989,7 @@ def ensure_shadow_frontmatter(mc, dry=False):
         print("[dry-run] 将补 SHADOW frontmatter: %s" % p)
         return 1
     backup = _backup_upgrade_file(mc, p, "潜意识层/SHADOW.md")
-    with open(p, "w", encoding="utf-8", newline="") as f:
+    with _write_text(p) as f:
         f.write("".join(new_lines))
     print("🔁 SHADOW 结构补全：%s（备份 %s）" % (p, backup))
     return 1
@@ -3719,6 +4034,12 @@ def migrate_system_file_versions(mc, cfg_root, cap=None, dry=False):
     for rel in (system_file_targets(cfg_root, cap) or {}).values():
         if isinstance(rel, str) and rel.lower().endswith(".md"):
             paths.append(rel)
+    # 2026-12-23 反馈#3：宿主在配置根层仍可能实际读取旧版系统文件（WB 根 USER.md 实证），
+    # 而 system_file_targets 对 user-profile:// 只解析出用户档子目录 ⇒ 根层不在迁移集。
+    # 并集补入根层五件（按存在性过滤，端中立、零端名硬编码），只迁明确包版本戳。
+    for name in SYS_FILE_NAMES:
+        if name.lower().endswith(".md"):
+            paths.append(os.path.join(cfg_root, name))
     changed = 0
     for p in dict.fromkeys(paths):
         if not os.path.isfile(p):
@@ -3739,7 +4060,7 @@ def migrate_system_file_versions(mc, cfg_root, cap=None, dry=False):
             changed += 1
             continue
         backup = _backup_upgrade_file(mc, p, "端系统文件/" + os.path.basename(p))
-        with open(p, "w", encoding="utf-8", newline="") as f:
+        with _write_text(p) as f:
             f.write(new)
         print("🔁 包版本戳迁移：%s（→ %s·%d 行·备份 %s）" % (p, pkgver, _changed_lines, backup))
         changed += 1
@@ -4123,6 +4444,30 @@ def build_runtime_paths(archive_root, cap=None, exists_check=True):
     return out
 
 
+def blt_is_sandbox_root(p):
+    """路径是否落在**系统临时区**（沙箱装/夹具装的指纹）。
+
+    ⛔ 不判"是不是 /tmp 字面"——macOS 的 TMPDIR 在 `/var/folders/…/T/`，
+    只认 /tmp 会放过一半沙箱。走 realpath 再比前缀（/tmp → /private/tmp 同源）。
+    """
+    import tempfile
+    try:
+        rp = os.path.realpath(os.path.abspath(os.path.expanduser(p)))
+    except Exception:
+        return False
+    cand = [tempfile.gettempdir(), "/tmp", "/private/tmp", "/var/folders", "/private/var/folders"]
+    for t in cand:
+        if not t:
+            continue
+        t = os.path.realpath(t) if os.path.isabs(t) else t
+        base = t.rstrip(os.sep)
+        if not base:
+            continue
+        if rp == base or rp.startswith(base + os.sep):
+            return True
+    return False
+
+
 def write_runtime_paths(archive_root, cap=None, cfg_root=None, dry=False):
     """生成 `<配置根>/doenglingz/runtime_paths.json`（**安装器唯一写入口**）。"""
     import importlib.util as _il
@@ -4135,6 +4480,24 @@ def write_runtime_paths(archive_root, cap=None, cfg_root=None, dry=False):
     mod = _il.module_from_spec(spec)
     spec.loader.exec_module(mod)
     target_cfg = cfg_root or _CFG_ROOT_ABS
+    # 🔴 K9b（2026-12-18 实证根治·沙箱装污染真配置根）：
+    #   病形 —— 隔离装只换了 `--mc`（记忆中心指到 /tmp/osmeta_live.XXXX/mc），
+    #   却**没换 --cfg-root** ⇒ 声明仍写进真机 `<HOME>/.workbuddy/doenglingz/`，
+    #   把用户/作者机的 14 键运行路径整体替换成已删除的临时目录（12-17 12:35 实案：
+    #   archive_root=/tmp/osmeta_live.2PvUOq/mc，该目录早已不存在）。
+    #   为什么严重 —— runtime_paths 是 16 个插件与全部守卫的**唯一取路径入口**，
+    #   键还在、值全死 ⇒ 不报错、只空转 = 静默失效（比缺键更坏，缺键会抛 PathKeyMissing）。
+    #   修法 —— 沙箱 MC × 真配置根 = 组合本身就不成立，当场硬失败并给出处置口；
+    #   ⛔ 不静默改道（改道=装错地方还不说）。逃生阀 BLT_ALLOW_MIXED_ROOTS=1 仅供有意混装留痕。
+    if not dry:
+        _tcfg_abs = os.path.abspath(os.path.expanduser(target_cfg))
+        if blt_is_sandbox_root(archive_root) and not blt_is_sandbox_root(_tcfg_abs) \
+                and not os.environ.get("BLT_ALLOW_MIXED_ROOTS"):
+            raise RuntimeError(
+                "拒绝写入：记忆中心在临时区（%s）而配置根在真机（%s）——"
+                "隔离装必须同时传 --cfg-root <临时目录>，否则会把本机运行路径声明污染成死路径。"
+                "确属有意混装则设 BLT_ALLOW_MIXED_ROOTS=1。"
+                % (os.path.abspath(os.path.expanduser(archive_root)), _tcfg_abs))
     mod.reset_cache()
     os.environ["BULUOTUO_RUNTIME_PATHS"] = os.path.join(
         os.path.expanduser(target_cfg), "doenglingz", "runtime_paths.json")
@@ -4190,7 +4553,7 @@ def write_runtime_paths(archive_root, cap=None, cfg_root=None, dry=False):
         if os.path.isdir(_mc_scripts):
             _mirror = os.path.join(_mc_scripts, "runtime_paths.json")
             _tmp = _mirror + ".tmp-decl"
-            with open(_tmp, "w", encoding="utf-8") as _mf:
+            with _write_text(_tmp) as _mf:
                 json.dump(data, _mf, ensure_ascii=False, indent=1)
             os.replace(_tmp, _mirror)
             if not written:
@@ -4212,19 +4575,29 @@ C29 根治（2026-10-15）：第五件旧协议名 customPrompt.md≠条文32 �
 # ⚠️ 端名**只出现在这张表里**（端差异的唯一声明处·cross-platform 单一真源）。
 #    公共件 ⛔ 不出现端名；安装器只照单执行。
 #
-# 三种覆盖策略（⛔ 不可混为一谈——首版全塞成"端家目录"是范畴错误）：
+# 四种覆盖策略（⛔ 不可混为一谈——首版全塞成"端家目录"是范畴错误）：
 #   ("sentinel",)          作者专属资产·**恒指哨兵**（用户机上本就没有）
 #   ("self",)              **包自身落点**（用户把包装哪就指哪）
+#   ("mc", "<MC 相对路径>") 安装器**自己交付进记忆中心**的件（K9·2026-12-18）：
+#                            件在 → 指真身（尺才量得到本包交付的那一端）；
+#                            件不在 → 哨兵（原有 exists 防御照常生效·不恒真）。
+#                            ⛔ 用 ("sentinel",) 覆盖本包已交付的件＝把尺子蒙起来
+#                            还宣称"该端未接入"＝假阴性（装机态对本包唯一端恒盲）。
 #   ("end", "<家目录名>")  预留：仅当某常量真的是「某端的**配置**落点」时用
 #                          ⚠️ ⛔ **不要**用它覆盖「端里的**脚本**路径」——
 #                             脚本在作者侧开发工具里，指向端家目录会让
 #                             `exists()` 返 True 而文件并不在 ⇒ 又一条恒真判据。
 PATH_OVERRIDE_TARGETS = {
-    # ── platform_adaptation_check.py（全部是**作者侧脚本/文档** ⇒ 恒哨兵）──
+    # ── platform_adaptation_check.py ──
+    # ⚠️ 本区**不是一律恒哨兵**（旧注「全部是作者侧脚本/文档 ⇒ 恒哨兵」系不实·K9 2026-12-18 纠）：
+    #    AUTOCLAW/LOBSTERAI/TRAEWORK 三端不随本包交付 ⇒ 恒哨兵（用户机上本就没有）；
+    #    DOUBAOWORK 两件由本包 adapters/doubaowork/setup.sh 实装 ⇒ 必须指真身，
+    #    否则该端接入率尺在装机态恒判"未接入"＝对本包唯一交付端永久假阴性。
     "AUTOCLAW_PATROL":      ("sentinel",),
     "LOBSTERAI_PATROL":     ("sentinel",),
-    "DOUBAOWORK_PATROL":    ("sentinel",),
-    "DOUBAOWORK_HEARTBEAT": ("sentinel",),
+    "TRAEWORK_PATROL":      ("sentinel",),   # K9 补登记：旧表零条目 ⇒ 跑 --src traework 时读到占位符回填路径，判成 [BROKEN]「镜像被清理」＝方向错误的假报警
+    "DOUBAOWORK_PATROL":    ("mc", "脚本中心/Skill路由引擎/scripts/route_doubaowork_patrol.sh"),
+    "DOUBAOWORK_HEARTBEAT": ("mc", "自定义层/待完成工作/路由家族/.patrol/last_run_doubaowork.ts"),
     "DSH_PLUGIN":           ("sentinel",),
     "LOG":                  ("sentinel",),   # 作者侧日志·用户机不需要
     "SSOT":                 ("sentinel",),   # 作者的跨端接入指南文档
@@ -4235,7 +4608,7 @@ PATH_OVERRIDE_TARGETS = {
 }
 
 
-def write_path_override(cfg_root=None, dry=False):
+def write_path_override(cfg_root=None, dry=False, mc=None):
     """生成 `path_override.py`（作者态常量 → 本机实况）。
 
     **为什么要这张表**：`platform_adaptation_check.py` 等把作者态落点写成
@@ -4270,6 +4643,15 @@ def write_path_override(cfg_root=None, dry=False):
         kind = spec[0]
         if kind == "sentinel":
             table[const_name] = mod.sentinel(const_name)
+        elif kind == "mc":
+            # 本包已交付进记忆中心的件：指真身（尺子量得到），件不在才退哨兵。
+            # mc 取用优先级：显式参数 › main() 的 MC_PATH 全局 › 环境变量
+            #（⛔ 直调/早于 main 赋值时读裸全局 = NameError·D3 同族教训）。
+            _base = (mc or globals().get("MC_PATH")
+                     or os.environ.get("BULUOTUO_MEMORY_CENTER") or "")
+            real = os.path.join(_base, spec[1]) if _base else ""
+            table[const_name] = (real if real and os.path.exists(real)
+                                 else mod.sentinel(spec[1]))
         elif kind == "self":
             # ⭐ 包自身落点：用户把包装哪就指哪 ⇒ content-gate 闸门任何位置都真跑
             table[const_name] = PKG
@@ -4601,7 +4983,7 @@ def _mc_write_probe(mc):
     probe_file = os.path.join(probe_dir, "p.tmp")
     try:
         os.makedirs(probe_dir, exist_ok=True)
-        with open(probe_file, "w") as f:
+        with _write_text(probe_file) as f:
             f.write("probe")
         os.remove(probe_file)
         os.rmdir(probe_dir)
@@ -5127,6 +5509,16 @@ def main():
         print("   %s①a+ 运行落点自举：%s" % (tag, _bs))
     print("   %s①a++ 端规则投影：%s" % (tag, install_end_rules(a.dry_run)))
 
+    # v2.2.44（2026-12-24·WB 2.2.43 升级实测反馈#1 阻断级根治）：WorkBuddy 主流程此前
+    #   ⛔没有 Skill 面部署腿——deploy_skills 只在 `--deploy-skills` 显式分支与非 WB 端
+    #   setup 委派前被调 ⇒ WB 主命令跑完 rc=0 而 <MC>/技能配置 可整面为空（隔离实测 2.2.43：
+    #   0 件落位·--verify 还全绿）⇒ 升级用户的新 Skill（yearring）/新增件
+    #   （daily-buddy/scripts/container_contract.py）落不了地。此处接上同一腿（幂等）。
+    if _plat_args.platform == "workbuddy":
+        _skd, _sks, _skl = deploy_skills(MC_PATH, dry=a.dry_run)
+        print("%s④ Skill 面程序化部署：落位 %d 件 · 幂等跳过 %d 件 · 本机改动待覆盖 %d 件"
+              % (tag, _skd, _sks, _skl))
+
     rd = install_rule_data(MC_PATH, a.dry_run)
     rf = install_rule_files(MC_PATH, a.dry_run)
     # 装后清扫（tiger① 存量根治·2026-10-20）：字面 `[记忆共享中心]` 幽灵目录 → 移入备份（⛔不删除）
@@ -5160,7 +5552,7 @@ def main():
         #   报错的是调用方。这是"异常信息指向错误对象"的实例：
         #   看 `[path_overlay] ❌` 会误判成"覆盖层生成失败"，实际它已在盘上。
         _ovl_table, _ovl_path = write_path_override(
-            cfg_root=_CFG_ROOT_ABS, dry=a.dry_run)
+            cfg_root=_CFG_ROOT_ABS, dry=a.dry_run, mc=MC_PATH)
         print("[path_overlay] %s" % (_ovl_path or "(dry-run · 表已算 %d 项)"
                                       % len(_ovl_table)))
     except Exception as e:
@@ -5230,6 +5622,17 @@ def main():
         else:
             print("!! 包内缺失在列 → 跳过基线写入（装机器缺陷不算到用户头上·C4-D GIGO闸）")
         print("%s③ 钩子注册：新增 %d · 迁移纠正 %d · 已存在跳过 %d → %s" % (tag, added, migrated, skipped, SETTINGS))
+
+        # ④装后冒烟（2026-12-24）：注册≠能跑——Windows wrapper 死件类只能真跑抓。
+        #   死件不阻断安装（半装好优于装一半），但必须当场显红，禁静默。
+        if not missing:
+            if os.environ.get("BULUOTUO_SKIP_SMOKE"):
+                print("%s④装后冒烟：跳过（BULUOTUO_SKIP_SMOKE=1）" % tag)
+            else:
+                _n_dead = _smoke_registered_hooks(deployed, a.dry_run)
+                if _n_dead:
+                    print("⛔ 冒烟发现死件 %d 件——已注册但启动即死，对应功能将静默失效，请勿静默忽略" % _n_dead)
+                    print("   （病类样本：反馈件 20261224 title 钩子 Windows wrapper ModuleNotFoundError·零日志）")
 
     # ★ 二次委派（2026-11-01 D7 顺序根治）：端 setup 第一次跑时 **MC 尚未成型**（公共资产
     #   尚未落盘）⇒ 端指纹自检/分身核组装/模板取件会落空 ⇒ 端面半残（2026-11-01 多端沙箱

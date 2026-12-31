@@ -610,11 +610,11 @@ def cmd_aging(aging_days, commit):
     if not commit:
         print("GATE:DRYRUN 未写盘（带 --commit 才动；写前先备份记忆琥珀）")
         return EXIT_OK
-    stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-    bak = os.path.join(AMBER, "悬置区-aging-%s.md" % stamp)
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    src_hash = hashlib.sha256(open(ZONE, "rb").read()).hexdigest()[:16]
+    bak = os.path.join(AMBER, "悬置区_%s_%s.bak" % (stamp, src_hash[:6]))
     os.makedirs(AMBER, exist_ok=True)
     shutil.copy2(ZONE, bak)
-    src_hash = hashlib.sha256(open(ZONE, "rb").read()).hexdigest()[:16]
     bak_hash = hashlib.sha256(open(bak, "rb").read()).hexdigest()[:16]
     if src_hash != bak_hash:
         return die("备份哈希与源不一致，中止（铁律-005 原始先备份）", EXIT_AGING)
@@ -659,6 +659,21 @@ def cmd_aging(aging_days, commit):
     if missing:
         return die("本次声称封顶 %d 条，盘上查不到其中 %d 条：%s（落点可疑，见备份文件回滚）"
                    % (done, len(missing), ",".join("#" + x for x in missing[:8])), EXIT_AGING)
+    return EXIT_OK
+
+
+def doctor():
+    """宿主实盘体检（与 selftest 纯夹具分离）：活体 §1.6 容器枚举集。"""
+    _live_path = os.path.join(HOME, CONTAINER_ENUM_HOME_REL)
+    try:
+        _live = tuple(container_enum(path=_live_path))
+    except SystemExit:
+        print("DOCTOR:FAIL 活体 §1.6 容器枚举行读不到 → %s" % _live_path)
+        return EXIT_VERIFY
+    if _live != BASELINE_CONTAINERS:
+        print("DOCTOR:FAIL 活体枚举集漂移 → 实得 %r" % (_live,))
+        return EXIT_VERIFY
+    print("DOCTOR:OK 活体 §1.6 枚举集==基线11词（%s）" % _live_path)
     return EXIT_OK
 
 
@@ -1333,10 +1348,13 @@ def cmd_weekly(month, verify_only):
     lines.append("> 表态格式（§1.6 R 码）：`R1 转<容器>+依据<指针>`／`R2 待<具体条件>（判定日YYYY-MM-DD）`"
                  "／`R3 误标-已转出（§1.3）`／`R4 悬置-深层(>3月未闭合)→课题<名>`。")
     new = "\n".join(lines) + "\n"
-    bak = os.path.join(os.path.expanduser("[记忆共享中心]"), "记忆琥珀/悬置周拍-%s.md" % today.isoformat())
+    _wstamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    _wsha = hashlib.sha256(open(WEEKLY_FILE, "rb").read()).hexdigest()[:6] if os.path.isfile(WEEKLY_FILE) else "000000"
+    bak = os.path.join(AMBER, "悬置周拍_%s_%s.bak" % (_wstamp, _wsha))
     if os.path.isfile(WEEKLY_FILE):
         try:
-            open(bak, "w", encoding="utf-8").write(open(WEEKLY_FILE, encoding="utf-8").read())
+            os.makedirs(AMBER, exist_ok=True)
+            shutil.copy2(WEEKLY_FILE, bak)
         except Exception as e:
             print("WEEKLY:WARN 旧清单备份失败（%r）→ 仍写新清单（本机文件·可人工恢复）" % (e,))
     assert chr(0xFFFD) not in new, "周拍清单含 U+FFFD"
@@ -1368,9 +1386,12 @@ def main():
     ap.add_argument("--weekly", action="store_true", help="腿E 周拍推进清单（高优先配额）")
     ap.add_argument("--verify-weekly", action="store_true", help="腿E 核对上拍清单表态进度（rc=3 点名）")
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--doctor", action="store_true", help="宿主实盘体检（活体枚举行）")
     a = ap.parse_args()
     if a.selftest:
         return selftest()
+    if a.doctor:
+        return doctor()
     if a.shape:
         return cmd_shape()
     if a.weekly or a.verify_weekly:
